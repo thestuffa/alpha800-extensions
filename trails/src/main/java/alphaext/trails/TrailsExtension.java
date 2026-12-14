@@ -1,0 +1,226 @@
+package alphaext.trails;
+
+import com.xcadey.sdk.ConfigurationListener;
+import com.xcadey.sdk.FieldValue;
+import com.xcadey.sdk.FieldViewConfig;
+import com.xcadey.sdk.MapCoordinate;
+import com.xcadey.sdk.MapOverlayChange;
+import com.xcadey.sdk.RideMetrics;
+import com.xcadey.sdk.RidingLocation;
+import com.xcadey.sdk.XcadeyExtension;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import alphaext.common.FieldCanvas;
+import alphaext.common.HostLink;
+
+public final class TrailsExtension extends XcadeyExtension implements HostLink.Observer, TrailStore.Listener {
+    static final EnumSet<ConfigurationListener.Scope> SCOPES = EnumSet.of(ConfigurationListener.Scope.RIDING_LOCATION,
+            ConfigurationListener.Scope.RIDE_ROUTE, ConfigurationListener.Scope.RIDER_PROFILE);
+    /** Map lines are drawn for graded trails this close to the rider. */
+    static final double MAP_RADIUS_M = BuildConfig.RADIUS_M;
+    /** Lines published at most; the host's per-extension overlay cap isn't documented. */
+    static final int MAX_MAP_LINES = BuildConfig.MAX_LINES;
+    private static final double MAP_REFRESH_M = 200;
+    private static final float LINE_WIDTH_DP = 4;
+
+    private volatile HostLink link;
+    private TrailStore store;
+    private RidingLocation lastLocation;
+    private final HeadingTracker heading = new HeadingTracker();
+    private volatile Matcher.Match match;
+    private volatile String message = "Waiting for GPS";
+
+    private MapOverlayChange.Emitter map;
+    private final Map<String, Integer> published = new HashMap<>();
+    private double mapLat = Double.NaN, mapLon = Double.NaN;
+    private boolean mapDirty;
+
+    @Override
+    protected String extensionId() {
+        return "trails";
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        store = TrailStore.get(this);
+        store.addListener(this);
+        link = HostLink.acquire(this, SCOPES, false, this);
+        store.attach(link);
+    }
+
+    @Override
+    public void onDestroy() {
+        store.removeListener(this);
+        link.release(this);
+        super.onDestroy();
+    }
+
+    @Override
+    public void onHostChanged(HostLink link) {
+        // The first call comes from inside HostLink.acquire, before onCreate has stored the link.
+        this.link = link;
+        store.attach(link);
+        store.prefetch(link.route());
+        RidingLocation location = link.location();
+        if (location == null || location == lastLocation) {
+            updateMessage();
+            return;
+        }
+        lastLocation = location;
+        MapCoordinate here = position(location);
+        heading.update(here.latitude(), here.longitude(),
+                Double.isNaN(BuildConfig.TEST_HEADING) ? location.headingDegrees() : (Double) BuildConfig.TEST_HEADING);
+        store.ensureAround(here.latitude(), here.longitude());
+        rematch();
+        refreshMap(false);
+    }
+
+    @Override
+    public void onTrailsChanged() {
+        mapDirty = true;
+        rematch();
+        refreshMap(false);
+    }
+
+    /** The rider's position, or the build's test position (trailTestPosition) when one is set. */
+    private static MapCoordinate position(RidingLocation location) {
+        if (Double.isNaN(BuildConfig.TEST_LAT)) return location.coordinate();
+        return new MapCoordinate(BuildConfig.TEST_LAT, BuildConfig.TEST_LON);
+    }
+
+    private void rematch() {
+        RidingLocation location = lastLocation;
+        if (location == null) {
+            updateMessage();
+            return;
+        }
+        MapCoordinate here = position(location);
+        Matcher.Match previous = match;
+        Collection<Trail> near = store.trailsNear(here.latitude(), here.longitude(), Matcher.NEAREST_M);
+        match = Matcher.match(near, here.latitude(), here.longitude(), heading.degrees(),
+                previous != null && previous.onTrail ? previous.trail : null);
+        updateMessage();
+    }
+
+    private void updateMessage() {
+        HostLink link = this.link;
+        if (link == null) return;
+        if (link.access(ConfigurationListener.Scope.RIDING_LOCATION) == ConfigurationListener.Access.DENIED) {
+            message = "Allow ride location";
+        } else if (lastLocation == null) {
+            message = link.riding() ? "Waiting for GPS" : "Starts with the ride";
+        } else if (store.outsideCoverage(position(lastLocation).latitude(), position(lastLocation).longitude())) {
+            message = "No trail data for this area yet";
+        } else if (store.pendingCount() > 0 && store.loadedTiles() == 0) {
+            message = "Loading trails…";
+        } else if (store.loadedTiles() == 0) {
+            message = store.lastResult();
+        } else {
+            message = "No OSM trails within " + (int) Matcher.NEAREST_M + " m";
+        }
+    }
+
+    @Override
+    protected FieldValue evaluateField(String fieldId, RideMetrics metrics, FieldViewConfig config) {
+        if (!"current-trail".equals(fieldId)) return null;
+        int width = FieldCanvas.width(config);
+        int height = FieldCanvas.height(config);
+        if (config.isPreview()) {
+            return FieldValue.graphic(TrailField.views(this, Samples.onTrail(), null, null, width, height));
+        }
+        HostLink current = link;
+        return FieldValue.graphic(TrailField.views(this, match, message, current == null ? null : current.profile(),
+                width, height));
+    }
+
+    @Override
+    protected Runnable startMap(MapOverlayChange.Emitter emitter) {
+        map = emitter;
+        published.clear();
+        mapDirty = true;
+        refreshMap(true);
+        return () -> {
+            if (map == emitter) map = null;
+        };
+    }
+
+    /** Publishes lines for graded trails around the rider, adding and removing only what changed. */
+    private void refreshMap(boolean force) {
+        MapOverlayChange.Emitter emitter = map;
+        RidingLocation location = lastLocation;
+        if (emitter == null || location == null) return;
+        double lat = position(location).latitude(), lon = position(location).longitude();
+        boolean moved = Double.isNaN(mapLat) || Geo.distance(mapLat, mapLon, lat, lon) > MAP_REFRESH_M;
+        if (!force && !moved && !mapDirty) return;
+        mapLat = lat;
+        mapLon = lon;
+        mapDirty = false;
+
+        Map<String, MapOverlayChange> wanted = new HashMap<>();
+        Map<String, Integer> colors = new HashMap<>();
+        for (MapLines.Line line : MapLines.around(store.trailsNear(lat, lon, MAP_RADIUS_M), lat, lon,
+                MAP_RADIUS_M, MAX_MAP_LINES)) {
+            List<MapCoordinate> points = new ArrayList<>(line.lat.length);
+            for (int i = 0; i < line.lat.length; i++) points.add(new MapCoordinate(line.lat[i], line.lon[i]));
+            wanted.put(line.id, MapOverlayChange.polyline(line.id, points, line.color, LINE_WIDTH_DP));
+            colors.put(line.id, line.color);
+        }
+        List<MapOverlayChange> changes = new ArrayList<>();
+        Set<String> gone = new HashSet<>(published.keySet());
+        gone.removeAll(wanted.keySet());
+        for (String id : gone) {
+            changes.add(MapOverlayChange.remove(id));
+            published.remove(id);
+        }
+        for (Map.Entry<String, MapOverlayChange> entry : wanted.entrySet()) {
+            Integer color = colors.get(entry.getKey());
+            if (color.equals(published.get(entry.getKey()))) continue;
+            changes.add(entry.getValue());
+            published.put(entry.getKey(), color);
+        }
+        // The host takes at most 16 changes per batch.
+        for (int i = 0; i < changes.size(); i += 16) {
+            emitter.publish(new ArrayList<>(changes.subList(i, Math.min(changes.size(), i + 16))));
+        }
+        if (BuildConfig.DEBUG) {
+            android.util.Log.i("TrailsMap", "lines " + published.size() + ", changes " + changes.size()
+                    + ", trails near " + store.trailsNear(lat, lon, MAP_RADIUS_M).size());
+        }
+    }
+
+    /** The GPS course when the host has one, else the bearing between fixes at least 8 m apart. */
+    static final class HeadingTracker {
+        private double lat = Double.NaN, lon = Double.NaN;
+        private Double degrees;
+
+        void update(double latitude, double longitude, Double reported) {
+            if (reported != null) {
+                degrees = reported;
+                lat = latitude;
+                lon = longitude;
+                return;
+            }
+            if (Double.isNaN(lat)) {
+                lat = latitude;
+                lon = longitude;
+                return;
+            }
+            if (Geo.distance(lat, lon, latitude, longitude) >= 8) {
+                degrees = Geo.bearing(lat, lon, latitude, longitude);
+                lat = latitude;
+                lon = longitude;
+            }
+        }
+
+        Double degrees() { return degrees; }
+    }
+}

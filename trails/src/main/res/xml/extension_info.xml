@@ -1,0 +1,6 @@
+<xcadey-extension id="trails" mapLayer="true">
+    <data-field id="current-trail" label="Trail" graphical="true"
+        description="The OpenStreetMap trail you're riding: name, MTB difficulty and one-way warnings"
+        icon="@android:drawable/ic_menu_mapmode"
+        inputs="speedMetersPerSecond" />
+</xcadey-extension>

@@ -1,0 +1,22 @@
+<xcadey-extension id="headwind">
+    <data-field id="wind-arrow" label="Headwind arrow" graphical="true"
+        description="Where the wind blows relative to your heading: down is a headwind"
+        icon="@android:drawable/ic_menu_compass"
+        inputs="speedMetersPerSecond" />
+    <data-field id="headwind-speed" label="Headwind" unit="m/s" decimals="1"
+        description="Wind against you; negative is a tailwind"
+        icon="@android:drawable/ic_menu_compass"
+        inputs="speedMetersPerSecond" preview="3.2" />
+    <data-field id="wind-speed" label="Wind speed" unit="m/s" decimals="1"
+        description="Wind speed at 10 m from Open-Meteo"
+        icon="@android:drawable/ic_menu_compass"
+        inputs="speedMetersPerSecond" preview="4.5" />
+    <data-field id="wind-gust" label="Wind gusts" unit="m/s" decimals="1"
+        description="Gusts at 10 m from Open-Meteo"
+        icon="@android:drawable/ic_menu_compass"
+        inputs="speedMetersPerSecond" preview="8.1" />
+    <data-field id="air-temperature" label="Air temperature" unit="°C" decimals="0"
+        description="Air temperature at 2 m from Open-Meteo"
+        icon="@android:drawable/ic_menu_compass"
+        inputs="speedMetersPerSecond" preview="18" />
+</xcadey-extension>

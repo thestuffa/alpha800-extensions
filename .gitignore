@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+*.apk
+# Downloaded by scripts/get-sdk.sh
+maven/
+# Local working files, not part of the published project
+NOTES.md
+shots/
+showcase/
+removed/
+routegraph/
