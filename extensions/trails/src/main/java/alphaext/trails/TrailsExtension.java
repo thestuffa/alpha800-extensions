@@ -3,6 +3,8 @@ package alphaext.trails;
 import com.xcadey.sdk.ConfigurationListener;
 import com.xcadey.sdk.FieldValue;
 import com.xcadey.sdk.FieldViewConfig;
+import com.xcadey.sdk.FitField;
+import com.xcadey.sdk.FitRideWriter;
 import com.xcadey.sdk.MapCoordinate;
 import com.xcadey.sdk.MapOverlayChange;
 import com.xcadey.sdk.RideMetrics;
@@ -42,7 +44,18 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     /** Where the rider is (or the build's test position); null until the first location. */
     private MapCoordinate here;
     private final HeadingTracker heading = new HeadingTracker();
+    // Each trail ridden goes into the ride file as an event. Recording also keeps the extension running for the
+    // whole ride, which the alerts need: otherwise the bike computer runs it only while the map or a field is shown.
+    private static final FitField FIT_TRAIL = new FitField(0, FitField.Type.STRING, "trail", "");
+    private static final FitField FIT_GRADE = new FitField(1, FitField.Type.STRING, "trail_grade", "");
+    private FitRideWriter fit;
     private volatile Matcher.Match match;
+    private volatile Junctions.Junction junction;
+    /** Where the junction last alerted is, so each one is announced once. */
+    private double alertedLat = Double.NaN, alertedLon = Double.NaN;
+    /** Alert this close to a junction. */
+    private static final double JUNCTION_ALERT_M = 60;
+    private static final int JUNCTION_ALERT_MS = 7000;
     private volatile String message = "Waiting for GPS";
 
     private MapOverlayChange.Emitter map;
@@ -134,7 +147,16 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         }
         Trail riding = match != null && match.onTrail ? match.trail : null;
         if ((riding == null ? 0 : riding.id) != mapRidingId) mapDirty = true;
+        Junctions.Junction previousJunction = junction;
+        junction = Junctions.ahead(near, match, here.latitude(), here.longitude());
+        if (BuildConfig.DEBUG && junction != null && (previousJunction == null
+                || !previousJunction.key().equals(junction.key()))) {
+            StringBuilder b = new StringBuilder();
+            for (Junctions.Branch branch : junction.branches) b.append(" | ").append(branch.describe());
+            android.util.Log.i("TrailsMap", "Junction in " + Math.round(junction.distanceMeters) + " m" + b);
+        }
         announce(riding);
+        announceJunction();
         updateMessage();
     }
 
@@ -143,9 +165,54 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         HostLink link = this.link;
         if (link == null || !link.riding()) return;
         Trail trail = announcer.update(android.os.SystemClock.elapsedRealtime(), riding);
+        FitRideWriter writer = fit;
+        if (trail != null && writer != null) {
+            String name = trail.name.length() > 60 ? trail.name.substring(0, 60) : trail.name;
+            writer.writeEvent(java.util.Arrays.asList(FIT_TRAIL.value(name), FIT_GRADE.value(trail.difficulty())),
+                    result -> {});
+        }
         if (trail == null || !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("announce", true)) return;
         String title = "Trail: \"" + trail.name + "\"";
         link.system().showRideAlert("trail", title, null, ALERT_MS, result -> lastAlert = title + ": " + result.status());
+    }
+
+    /** Lists the ways out once per junction as the rider gets near it (setting "junction-alert"). */
+    private void announceJunction() {
+        HostLink link = this.link;
+        Junctions.Junction next = junction;
+        if (link == null || !link.riding() || next == null || next.distanceMeters > JUNCTION_ALERT_M
+                || !next.worthTelling()
+                || (!Double.isNaN(alertedLat) && Geo.distance(alertedLat, alertedLon, next.lat, next.lon) < 30)) {
+            return;
+        }
+        alertedLat = next.lat;
+        alertedLon = next.lon;
+        if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("junction-alert", true)) return;
+        // The alert has room for about two short lines each: name the ways off the trail, not carrying on.
+        String distance = alphaext.common.Units.distance(next.distanceMeters, link.profile());
+        List<Junctions.Branch> exits = new ArrayList<>();
+        for (Junctions.Branch b : next.branches) if (!b.continuing) exits.add(b);
+        String title, text;
+        if (exits.size() == 1) {
+            Junctions.Branch only = exits.get(0);
+            String name = only.words() + ": " + only.trail.displayName();
+            title = name.length() > 100 ? name.substring(0, 99) + "…" : name;
+            List<String> notes = new ArrayList<>();
+            if (only.noEntry()) notes.add("no entry");
+            if (only.trail.graded()) notes.add(only.trail.difficulty());
+            notes.add("in " + distance);
+            text = String.join(" · ", notes);
+        } else {
+            title = "Junction in " + distance;
+            StringBuilder detail = new StringBuilder();
+            for (Junctions.Branch b : exits) {
+                if (detail.length() > 0) detail.append(" · ");
+                detail.append(b.describe());
+            }
+            text = detail.length() > 300 ? detail.substring(0, 297) + "…" : detail.toString();
+        }
+        link.system().showRideAlert("junction", title, text, JUNCTION_ALERT_MS,
+                result -> lastAlert = title + ": " + result.status());
     }
 
     static final String PREFS = "trails";
@@ -173,10 +240,22 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
 
     @Override
     protected FieldValue evaluateField(String fieldId, RideMetrics metrics, FieldViewConfig config) {
-        if (!"current-trail".equals(fieldId)) return null;
         int width = FieldCanvas.width(config);
         int height = FieldCanvas.height(config);
         FieldTheme theme = theme();
+        if ("next-junction".equals(fieldId)) {
+            HostLink current = link;
+            if (config.isPreview()) {
+                return FieldValue.graphic(JunctionField.views(this, Samples.junction(), null, null, width, height,
+                        theme));
+            }
+            Matcher.Match m = match;
+            String message = m != null && m.onTrail ? "No junction in " + (int) Junctions.LOOKAHEAD_M + " m"
+                    : "Ride a trail to see junctions";
+            return FieldValue.graphic(JunctionField.views(this, junction, message,
+                    current == null ? null : current.profile(), width, height, theme));
+        }
+        if (!"current-trail".equals(fieldId)) return null;
         if (config.isPreview()) {
             return FieldValue.graphic(TrailField.views(this, Samples.onTrail(), null, null, width, height, theme));
         }
@@ -189,6 +268,14 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         MapCoordinate here = this.here;
         if (here == null) return FieldTheme.current(this, null, null);
         return FieldTheme.current(this, here.latitude(), here.longitude());
+    }
+
+    @Override
+    protected Runnable startFit(FitRideWriter writer) {
+        fit = writer;
+        return () -> {
+            if (fit == writer) fit = null;
+        };
     }
 
     @Override

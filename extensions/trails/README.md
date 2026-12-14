@@ -19,12 +19,22 @@ on the ride map. It can also import your own trail files (Garmin `.img`). APK: `
   trail you're riding is drawn wider (in grey if it has no grade).
 - **Trail alert:** after about 4 s on a named trail, a short alert: `Trail: "name"`. It shows again
   only for a different trail, or the same one after 2 minutes away. Turn it off on the extension's screen.
+- **Next junction** (graphical): the next junction within 150 m on the trail you're riding. One row per way
+  out, with a turn arrow, the grade badge and the trail's name. Trails you can't ride in that direction say
+  "no entry", other one-way trails "one-way". The way that carries on your trail is muted.
+- **Junction alert:** about 60 m before a junction where a named or graded trail branches off. With one branch:
+  "Bear left: Ridge Line" and "very hard · in 58 m". With several: "Junction in 60 m" and each branch. Turn it
+  off on the extension's screen.
 
 ## Permissions
 
 In **Extensions → Ride extensions → MTB Trails**, allow *rider profile*, *ride location*, *ride navigation, routes
-and map zoom*, *map controls and overlays* and *network requests*. For the trail alert, also allow *alerts,
-sounds and notifications* (at the end of the list).
+and map zoom*, *map controls and overlays* and *network requests*. For the trail and junction alerts, also allow
+*writing FIT developer data* and *alerts, sounds and notifications* (at the end of the list).
+
+The bike computer keeps an extension running for the whole ride only while its field or map layer is on screen,
+or if it writes FIT data. With *writing FIT developer data*, the alerts work on any ride page: MTB Trails writes an
+event with the trail's name and grade (`trail`, `trail_grade`) each time the trail alert shows.
 
 ## Trail data
 
@@ -59,6 +69,18 @@ replaces the old one; each file can be deleted. Imported files never leave the d
 
 Only unencrypted IMG files are read, up to 120 MB. The line types follow the common "trails only" export layout:
 a general Garmin map imports little or nothing.
+
+## Junctions
+
+- From where you are, the extension follows the trail you're riding ahead for 150 m, joining its pieces, and
+  looks every 4 m for other trails within 8 m of it. Two meeting trails make a junction.
+- Each way out is measured 25 m from the junction, so the arrow shows where the trail goes, not just its first
+  metres. The way back where you came from isn't listed, and ways within 20° of each other count once.
+- Garmin files often cut one trail into pieces at every junction. Pieces with the name of the trail you're on
+  count as that trail.
+- An alert needs a named or graded trail branching off, and each junction alerts once.
+- One-way trails aren't marked on the map. The arrows tried were too small to read, or the map drew them under
+  the trail lines.
 
 ## Build settings for testing
 

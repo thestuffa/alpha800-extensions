@@ -66,7 +66,9 @@ public final class TrailsActivity extends Activity
                 + "difficulty color: S0 green, S1 blue, S2 red, S3 black, S4+ purple, no bikes gray.\n\n"
                 + "In Ride extensions allow ride location, network requests and map control; allow routes too "
                 + "to download trails along a selected course before you lose signal, and alerts, sounds and "
-                + "notifications for the trail name alert.");
+                + "notifications plus writing FIT developer data for the trail name and junction alerts.\n\n"
+                + "Next junction (another field) looks 150 m ahead along the trail you're riding and lists each way "
+                + "out with an arrow, its grade and name.");
         column.addView(help);
         status = new TextView(this);
         status.setPadding(0, pad, 0, pad / 2);
@@ -88,13 +90,21 @@ public final class TrailsActivity extends Activity
         announce.setOnCheckedChangeListener((v, on) ->
                 getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE).edit().putBoolean("announce", on).apply());
         column.addView(announce);
+        android.widget.CheckBox junctionAlert = new android.widget.CheckBox(this);
+        junctionAlert.setText("Show the ways out when you get near a junction on a trail");
+        junctionAlert.setChecked(getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE)
+                .getBoolean("junction-alert", true));
+        junctionAlert.setOnCheckedChangeListener((v, on) -> getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE)
+                .edit().putBoolean("junction-alert", on).apply());
+        column.addView(junctionAlert);
         addImportSection(column, pad);
         column.addView(FieldTheme.chooser(this, this::render));
         TextView label = new TextView(this);
         label.setText("\nPreview (sample trails)");
         column.addView(label);
         slots = new PreviewSlot[] {new PreviewSlot(this, slotWidth, 110), new PreviewSlot(this, slotWidth, 110),
-                new PreviewSlot(this, slotWidth, 110), new PreviewSlot(this, slotWidth, 80)};
+                new PreviewSlot(this, slotWidth, 110), new PreviewSlot(this, slotWidth, 80),
+                new PreviewSlot(this, slotWidth, 150)};
         for (PreviewSlot slot : slots) column.addView(slot.view);
         TextView credit = new TextView(this);
         credit.setText("\nTrail data © OpenStreetMap contributors, ODbL, rebuilt monthly into map squares of about 2 km. "
@@ -291,6 +301,11 @@ public final class TrailsActivity extends Activity
         FieldTheme theme = FieldTheme.current(this, null, null);
         for (int i = 0; i < slots.length; i++) {
             slots[i].setDark(theme.dark);
+            if (i >= samples.length) {
+                slots[i].show(JunctionField.views(this, Samples.junction(), null, link.profile(), slots[i].width,
+                        slots[i].height, theme));
+                continue;
+            }
             slots[i].show(TrailField.views(this, samples[i], null, link.profile(), slots[i].width, slots[i].height,
                     theme));
         }
