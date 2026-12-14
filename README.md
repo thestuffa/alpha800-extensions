@@ -57,6 +57,11 @@ scripts/get-sdk.sh   fetches the SDK from XCADEY's release (it isn't redistribut
 
 Before writing one, check that the XCADEY app doesn't already do it natively.
 
+## Licence
+
+The code is under the [MIT License](LICENSE). Data the extensions download keeps its own licence: see each
+extension's README.
+
 ## Credits
 
 - Built with XCADEY's extension SDK. This project isn't affiliated with XCADEY.
