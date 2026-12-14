@@ -59,15 +59,24 @@ final class Trail {
 
     boolean graded() { return scale >= 0 || imba >= 0; }
 
+    /** From a trail file the rider imported, not OpenStreetMap (imported ids are negative). */
+    boolean imported() { return id < 0; }
+
     /** The badge text: "S2" for mtb:scale, the IMBA rating's short name, or "?" when unrated. */
     String label() {
         if (scale >= 0) return "S" + scale;
         if (imba >= 0) return new String[] {"Easiest", "Easy", "Inter.", "Hard", "Extreme"}[imba];
+        if (imported() && "track".equals(highway)) return "Road";
         return "?";
     }
 
     /** A few words on the difficulty, for the field's second line. */
     String difficulty() {
+        if (imported()) {
+            if (imba >= 0) return new String[] {"easiest", "easy", "intermediate", "difficult", "extreme"}[imba];
+            if ("cycleway".equals(highway)) return "bike path";
+            return "track".equals(highway) ? "dirt road" : "no grade in the trail file";
+        }
         if (scale >= 0) {
             return new String[] {"easy", "moderate", "hard", "very hard", "extreme", "extreme", "unrideable"}[scale];
         }

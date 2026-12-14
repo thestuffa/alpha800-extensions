@@ -36,6 +36,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     private volatile HostLink link;
     private TrailStore store;
     private RidingLocation lastLocation;
+    /** Where the rider is (or the build's test position); null until the first location. */
+    private MapCoordinate here;
     private final HeadingTracker heading = new HeadingTracker();
     private volatile Matcher.Match match;
     private volatile String message = "Waiting for GPS";
@@ -75,15 +77,18 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         store.attach(link);
         store.prefetch(link.route());
         RidingLocation location = link.location();
-        if (location == null || location == lastLocation) {
+        // A test build doesn't wait for the host's location, which may not come indoors.
+        boolean testStart = TESTING && location == null && here == null && link.riding();
+        if (!testStart && (location == null || location == lastLocation)) {
             updateMessage();
             return;
         }
         lastLocation = location;
-        MapCoordinate here = position(location);
+        here = TESTING ? new MapCoordinate(BuildConfig.TEST_LAT, BuildConfig.TEST_LON) : location.coordinate();
         FieldTheme.remember(this, here.latitude(), here.longitude());
-        heading.update(here.latitude(), here.longitude(),
-                Double.isNaN(BuildConfig.TEST_HEADING) ? location.headingDegrees() : (Double) BuildConfig.TEST_HEADING);
+        Double degrees = !Double.isNaN(BuildConfig.TEST_HEADING) ? (Double) BuildConfig.TEST_HEADING
+                : location == null ? null : location.headingDegrees();
+        heading.update(here.latitude(), here.longitude(), degrees);
         store.ensureAround(here.latitude(), here.longitude());
         rematch();
         refreshMap(false);
@@ -96,23 +101,24 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         refreshMap(false);
     }
 
-    /** The rider's position, or the build's test position (trailTestPosition) when one is set. */
-    private static MapCoordinate position(RidingLocation location) {
-        if (Double.isNaN(BuildConfig.TEST_LAT)) return location.coordinate();
-        return new MapCoordinate(BuildConfig.TEST_LAT, BuildConfig.TEST_LON);
-    }
+    /** Debug builds made with -PtrailTestPosition=lat,lon[,heading] act as if the rider were there. */
+    private static final boolean TESTING = !Double.isNaN(BuildConfig.TEST_LAT);
 
     private void rematch() {
-        RidingLocation location = lastLocation;
-        if (location == null) {
+        MapCoordinate here = this.here;
+        if (here == null) {
             updateMessage();
             return;
         }
-        MapCoordinate here = position(location);
         Matcher.Match previous = match;
         Collection<Trail> near = store.trailsNear(here.latitude(), here.longitude(), Matcher.NEAREST_M);
         match = Matcher.match(near, here.latitude(), here.longitude(), heading.degrees(),
                 previous != null && previous.onTrail ? previous.trail : null);
+        if (BuildConfig.DEBUG && match != null && (previous == null || previous.trail != match.trail)) {
+            android.util.Log.i("TrailsMap", "Trail: " + match.trail.displayName() + ", " + match.trail.label() + " "
+                    + match.trail.difficulty() + (match.trail.imported() ? ", imported" : ", OSM") + ", "
+                    + Math.round(match.distanceMeters) + " m" + (match.onTrail ? " (on it)" : ""));
+        }
         updateMessage();
     }
 
@@ -121,16 +127,18 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         if (link == null) return;
         if (link.access(ConfigurationListener.Scope.RIDING_LOCATION) == ConfigurationListener.Access.DENIED) {
             message = "Allow ride location";
-        } else if (lastLocation == null) {
+        } else if (here == null) {
             message = link.riding() ? "Waiting for GPS" : "Starts with the ride";
-        } else if (store.outsideCoverage(position(lastLocation).latitude(), position(lastLocation).longitude())) {
+        } else if (store.outsideCoverage(here.latitude(), here.longitude())
+                && !store.importedCovers(here.latitude(), here.longitude())) {
             message = "No trail data for this area yet";
-        } else if (store.pendingCount() > 0 && store.loadedTiles() == 0) {
+        } else if (store.pendingCount() > 0 && store.loadedTiles() == 0
+                && !store.importedCovers(here.latitude(), here.longitude())) {
             message = "Loading trails…";
-        } else if (store.loadedTiles() == 0) {
+        } else if (store.loadedTiles() == 0 && !store.importedCovers(here.latitude(), here.longitude())) {
             message = store.lastResult();
         } else {
-            message = "No OSM trails within " + (int) Matcher.NEAREST_M + " m";
+            message = "No trails within " + (int) Matcher.NEAREST_M + " m";
         }
     }
 
@@ -149,9 +157,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     }
 
     private FieldTheme theme() {
-        RidingLocation location = lastLocation;
-        if (location == null) return FieldTheme.current(this, null, null);
-        MapCoordinate here = position(location);
+        MapCoordinate here = this.here;
+        if (here == null) return FieldTheme.current(this, null, null);
         return FieldTheme.current(this, here.latitude(), here.longitude());
     }
 
@@ -169,9 +176,9 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     /** Publishes lines for graded trails around the rider, adding and removing only what changed. */
     private void refreshMap(boolean force) {
         MapOverlayChange.Emitter emitter = map;
-        RidingLocation location = lastLocation;
-        if (emitter == null || location == null) return;
-        double lat = position(location).latitude(), lon = position(location).longitude();
+        MapCoordinate here = this.here;
+        if (emitter == null || here == null) return;
+        double lat = here.latitude(), lon = here.longitude();
         boolean moved = Double.isNaN(mapLat) || Geo.distance(mapLat, mapLon, lat, lon) > MAP_REFRESH_M;
         boolean dark = theme().dark;
         if (!force && !moved && !mapDirty && dark == mapDark) return;
@@ -208,7 +215,10 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
             emitter.publish(new ArrayList<>(changes.subList(i, Math.min(changes.size(), i + 16))));
         }
         if (BuildConfig.DEBUG) {
-            android.util.Log.i("TrailsMap", "lines " + published.size() + ", changes " + changes.size()
+            int fromFiles = 0;
+            for (String id : published.keySet()) if (id.startsWith("p")) fromFiles++;
+            android.util.Log.i("TrailsMap", "lines " + published.size() + " (" + fromFiles + " from trail files)"
+                    + ", changes " + changes.size()
                     + ", trails near " + store.trailsNear(lat, lon, MAP_RADIUS_M).size());
         }
     }

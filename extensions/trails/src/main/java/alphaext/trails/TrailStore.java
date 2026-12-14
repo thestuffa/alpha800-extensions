@@ -58,6 +58,10 @@ final class TrailStore {
     private final File dir;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<Tiles.Tile, List<Trail>> loaded = new HashMap<>();
+    /** Imported trails (TrailImport packs) per square; every square looked at has an entry, maybe empty. */
+    private final Map<Tiles.Tile, List<Trail>> imported = new HashMap<>();
+    private final File importRoot;
+    private volatile List<TrailImport.Pack> packs;
     private final ArrayDeque<Tiles.Tile> queue = new ArrayDeque<>();
     private final Set<Tiles.Tile> queued = new HashSet<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -75,6 +79,8 @@ final class TrailStore {
 
     private TrailStore(Context context) {
         dir = new File(context.getApplicationContext().getFilesDir(), "tiles-v1");
+        importRoot = importRoot(context);
+        packs = TrailImport.packs(importRoot);
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         File old = new File(context.getApplicationContext().getFilesDir(), "tiles");
@@ -95,6 +101,27 @@ final class TrailStore {
                 saved.delete();
             }
         }
+    }
+
+    static File importRoot(Context context) {
+        return new File(context.getApplicationContext().getFilesDir(), "imported");
+    }
+
+    List<TrailImport.Pack> packs() { return packs; }
+
+    /** True when an imported trail file covers this position. */
+    boolean importedCovers(double lat, double lon) {
+        for (TrailImport.Pack p : packs) {
+            if (lat >= p.minLat && lat <= p.maxLat && lon >= p.minLon && lon <= p.maxLon) return true;
+        }
+        return false;
+    }
+
+    /** Main thread: a trail file was imported or deleted. */
+    void importsChanged() {
+        packs = TrailImport.packs(importRoot);
+        imported.clear();
+        changed();
     }
 
     static TrailStore get(Context context) {
@@ -133,7 +160,15 @@ final class TrailStore {
         List<Tiles.Tile> tiles = Tiles.around(lat, lon, AROUND_M);
         // Front of the queue in reverse, so the nearest square is fetched first.
         for (int i = tiles.size() - 1; i >= 0; i--) request(tiles.get(i), true, true);
+        if (!packs.isEmpty()) {
+            for (Tiles.Tile tile : tiles) {
+                if (!imported.containsKey(tile)) imported.put(tile, TrailImport.trailsIn(importRoot, packs, tile));
+            }
+        }
         for (Iterator<Tiles.Tile> it = loaded.keySet().iterator(); it.hasNext(); ) {
+            if (it.next().distanceMeters(lat, lon) > UNLOAD_M) it.remove();
+        }
+        for (Iterator<Tiles.Tile> it = imported.keySet().iterator(); it.hasNext(); ) {
             if (it.next().distanceMeters(lat, lon) > UNLOAD_M) it.remove();
         }
         pump();
@@ -186,9 +221,12 @@ final class TrailStore {
     /** Loaded trails on squares within radius meters of a position. */
     Collection<Trail> trailsNear(double lat, double lon, double radius) {
         Map<String, Trail> out = new LinkedHashMap<>();
-        for (Map.Entry<Tiles.Tile, List<Trail>> entry : loaded.entrySet()) {
-            if (entry.getKey().distanceMeters(lat, lon) > radius) continue;
-            for (Trail trail : entry.getValue()) out.put(trail.key, trail);
+        // Imported trails first, so with the same distance the rider's own file wins.
+        for (Map<Tiles.Tile, List<Trail>> source : Arrays.asList(imported, loaded)) {
+            for (Map.Entry<Tiles.Tile, List<Trail>> entry : source.entrySet()) {
+                if (entry.getKey().distanceMeters(lat, lon) > radius) continue;
+                for (Trail trail : entry.getValue()) out.put(trail.key, trail);
+            }
         }
         return out.values();
     }

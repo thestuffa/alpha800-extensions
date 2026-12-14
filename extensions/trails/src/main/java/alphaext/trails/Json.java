@@ -15,6 +15,18 @@ final class Json {
 
     private Json(String s) { this.s = s; }
 
+    /** A JSON string literal. */
+    static String quote(String text) {
+        StringBuilder out = new StringBuilder("\"");
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '"' || c == '\\') out.append('\\').append(c);
+            else if (c < 0x20) out.append(String.format(java.util.Locale.ROOT, "\\u%04x", (int) c));
+            else out.append(c);
+        }
+        return out.append('"').toString();
+    }
+
     static Object parse(String text) {
         Json json = new Json(text);
         Object value = json.value();

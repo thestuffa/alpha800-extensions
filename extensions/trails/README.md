@@ -1,7 +1,7 @@
 # MTB Trails
 
 Shows the OpenStreetMap trail you're riding, with its MTB difficulty and one-way warnings, and draws graded trails
-on the ride map. APK: `alpha800-trails`.
+on the ride map. It can also import your own trail files (Garmin `.img`). APK: `alpha800-trails`.
 
 <img src="docs/map.png" width="240" alt="Ride map with trails drawn in red (S2) and blue (S1)">
 <img src="docs/ride-page-night.png" width="240" alt="Trail field on a ride page in the night theme">
@@ -35,6 +35,27 @@ and map zoom*, *map controls and overlays* and *network requests*.
 
 <img src="docs/settings.png" width="240" alt="MTB Trails settings screen">
 
+## Your trail files
+
+On the extension's screen, under **Your trail files**, you can add trails from a file you're allowed to use, such
+as a "trails only" Garmin export of your region:
+
+- **Import a file from storage:** copy the `.img` (or a `.zip` with one) to the bike computer, e.g. into
+  `Download`, and pick it. The picker's file list may ignore taps on some builds; the arrow keys and Enter work.
+- **Download from the link and import:** any `http(s)` link to a `.img` or `.zip`. It downloads over the bike
+  computer's own Wi-Fi, not the phone link: the SDK's requests through the host are limited to 100 KiB. Links
+  that need a login don't work, and a link that returns a web page is refused with a message.
+
+The file is converted on the device into the same squares as the OpenStreetMap tiles, compressed into one file
+(a whole country, 110,000 lines from a 16 MB export, takes about a minute and 27 MB). Its trails are matched in
+the Trail field and drawn on the map with the OpenStreetMap ones: easy green, intermediate blue, difficult and
+extreme black. Bike paths, dirt roads and other lines are matched but not drawn. Where both cover the same spot,
+the closer line wins, and the file's line wins a tie. A newer file of the same region (same map description)
+replaces the old one; each file can be deleted. Imported files never leave the device.
+
+Only unencrypted IMG files are read, up to 120 MB. The line types follow the common "trails only" export layout:
+a general Garmin map imports little or nothing.
+
 ## Build settings for testing
 
 Pass these with `-P` on the Gradle command line:
@@ -44,7 +65,7 @@ Pass these with `-P` on the Gradle command line:
 | `trailTilesUrl` | `https://thestuffa.github.io/trail-tiles/v1/` | Another tile server, e.g. a local one through `adb reverse`. |
 | `trailRadiusM` | `1500` | How far around the rider trails are loaded and drawn. |
 | `trailMaxLines` | `120` | Most lines sent to the map. |
-| `trailTestPosition` | unset | `lat,lon,heading`: act as if the rider were there. Used for the screenshots above. |
+| `trailTestPosition` | unset | `lat,lon,heading`: act as if the rider were there, from the start of a ride even without a GPS fix. Used for the screenshots above. Debug builds log the matched trail and map lines under the `TrailsMap` tag. |
 
 Debug builds also have a network probe: `adb shell am start -n alphaext.trails/.TrailsActivity --es probe <url>`
 requests the URL through the bike computer and shows the result.
