@@ -209,4 +209,14 @@ public class TrailsTest {
         assertTrue(alphaext.common.FieldTheme.isNight(44.17, 8.34, day + 16 * hour + 10 * 60_000));
         assertEquals(22.4, alphaext.common.FieldTheme.sunElevationDegrees(44.17, 8.34, day + 11 * hour), 1.0);
     }
+
+    @Test
+    public void guessesAPositionFromTheTimeZone() {
+        double[] madrid = alphaext.common.FieldTheme.guessPosition(java.util.TimeZone.getTimeZone("Europe/Madrid"));
+        assertEquals(45, madrid[0], 0.01);
+        assertEquals(15, madrid[1], 0.01);
+        double[] sydney = alphaext.common.FieldTheme.guessPosition(java.util.TimeZone.getTimeZone("Australia/Sydney"));
+        assertEquals(-35, sydney[0], 0.01);
+        assertEquals(150, sydney[1], 0.01);
+    }
 }

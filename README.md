@@ -7,6 +7,7 @@ Each extension is its own app, so install only the ones you want.
 | Extension | What it adds |
 | --- | --- |
 | [**MTB Trails**](extensions/trails) | The OpenStreetMap trail you're riding with its MTB difficulty and one-way warnings, and graded trails on the ride map. |
+| [**Next Descent**](extensions/descent) | The next downhill on your course: drop, length, steepest grade and tight turns. |
 | [**Headwind**](extensions/headwind) | Where the wind blows relative to your direction of travel, plus wind speed, gusts and air temperature. |
 
 <img src="extensions/trails/docs/map.png" width="200" alt="MTB Trails on the ride map">

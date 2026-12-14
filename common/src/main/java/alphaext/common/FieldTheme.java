@@ -7,6 +7,8 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 
+import java.util.TimeZone;
+
 /**
  * Text colours for graphical fields, which must match the XCADEY app's light or night theme. The SDK doesn't say
  * which one is on, so AUTO follows the sun like the app's "Auto (Sunrise/Sunset)" theme setting: night while the
@@ -49,7 +51,7 @@ public final class FieldTheme {
 
     /**
      * The theme for a field now. lat and lon may be null before the first fix; AUTO then uses the last position
-     * seen (kept on the device, rounded to about 1 km), or the light theme if there is none.
+     * seen (kept on the device, rounded to about 1 km), or a guess from the time zone if there is none.
      */
     public static FieldTheme current(Context context, Double lat, Double lon) {
         switch (mode(context)) {
@@ -64,7 +66,9 @@ public final class FieldTheme {
             lat = (double) prefs.getFloat("lat", 0);
             lon = (double) prefs.getFloat("lon", 0);
         } else {
-            return LIGHT;
+            double[] guess = guessPosition(TimeZone.getDefault());
+            lat = guess[0];
+            lon = guess[1];
         }
         return isNight(lat, lon, System.currentTimeMillis()) ? DARK : LIGHT;
     }
@@ -76,6 +80,19 @@ public final class FieldTheme {
         if (prefs.getFloat("lat", Float.NaN) != roundedLat || prefs.getFloat("lon", Float.NaN) != roundedLon) {
             prefs.edit().putFloat("lat", roundedLat).putFloat("lon", roundedLon).apply();
         }
+    }
+
+    /**
+     * A rough position for before the first fix: the time zone's standard meridian, at 45° north or, in zones south
+     * of the equator, 35° south. Sunrise and sunset come out within about an hour.
+     */
+    public static double[] guessPosition(TimeZone zone) {
+        double lon = zone.getRawOffset() / 3_600_000.0 * 15;
+        String id = zone.getID();
+        boolean south = id.startsWith("Australia/") || id.startsWith("America/Argentina") || id.equals("America/Santiago")
+                || id.equals("America/Sao_Paulo") || id.equals("America/Montevideo") || id.equals("Pacific/Auckland")
+                || id.equals("Africa/Johannesburg") || id.equals("America/Lima") || id.equals("America/Asuncion");
+        return new double[] {south ? -35 : 45, lon};
     }
 
     /** True while the sun is below the horizon at this place and time. */
