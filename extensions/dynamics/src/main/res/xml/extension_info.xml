@@ -1,0 +1,30 @@
+<xcadey-extension id="mtb-dynamics" fitFile="true">
+    <data-field id="dynamics" label="MTB Dynamics" graphical="true"
+        description="Jumps, last airtime, Grit and Flow in one field"
+        icon="@android:drawable/ic_menu_upload"
+        inputs="speedMetersPerSecond" />
+    <data-field id="jumps" label="Jumps" unit="" decimals="0"
+        description="Jumps this ride"
+        icon="@android:drawable/ic_menu_upload"
+        inputs="speedMetersPerSecond" preview="4" />
+    <data-field id="last-airtime" label="Last airtime" unit="s" decimals="2"
+        description="Time in the air on the last jump"
+        icon="@android:drawable/ic_menu_upload"
+        inputs="speedMetersPerSecond" preview="0.62" />
+    <data-field id="max-airtime" label="Max airtime" unit="s" decimals="2"
+        description="Longest airtime this ride"
+        icon="@android:drawable/ic_menu_upload"
+        inputs="speedMetersPerSecond" preview="0.84" />
+    <data-field id="jump-distance" label="Last jump distance" unit="m" decimals="1"
+        description="Speed at take-off times airtime"
+        icon="@android:drawable/ic_menu_upload"
+        inputs="speedMetersPerSecond" preview="4.1" />
+    <data-field id="grit" label="Grit" unit="" decimals="1"
+        description="How rough and steep the last minute was"
+        icon="@android:drawable/ic_menu_upload"
+        inputs="speedMetersPerSecond" preview="4.2" />
+    <data-field id="flow" label="Flow" unit="" decimals="1"
+        description="Braking on this ride's descents; lower is smoother"
+        icon="@android:drawable/ic_menu_upload"
+        inputs="speedMetersPerSecond" preview="2.3" />
+</xcadey-extension>
