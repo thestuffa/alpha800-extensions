@@ -60,8 +60,8 @@ public final class TrailsActivity extends Activity
         title.setTextSize(22);
         column.addView(title);
         TextView help = new TextView(this);
-        help.setText("Adds a Trail field to the data page editor's Extension fields: the OpenStreetMap trail you're "
-                + "riding, its MTB difficulty (S0–S6, or the IMBA rating), and a warning when you ride a one-way "
+        help.setText("Adds a Trail field to the data page editor's Extension fields: the trail you're riding "
+                + "(OpenStreetMap, or your trail files below), its MTB difficulty (S0–S6, or the IMBA rating), and a warning when you ride a one-way "
                 + "trail the wrong way. On the ride map, graded trails within 1.5 km are drawn in their "
                 + "difficulty color: S0 green, S1 blue, S2 red, S3 black, S4+ purple, no bikes gray.\n\n"
                 + "In Ride extensions allow ride location, network requests and map control; allow routes too "
