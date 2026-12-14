@@ -47,6 +47,7 @@ public class JunctionsTest {
         assertTrue(j.branches.get(1).continuing);
         assertEquals("↑", j.branches.get(1).arrow());
         assertEquals("Right: Rollercoaster (S2)", j.branches.get(2).describe());
+        assertEquals("→ \uD83D\uDD34 Rollercoaster", j.branches.get(2).alertText());
         assertTrue(j.worthTelling());
     }
 
@@ -115,6 +116,7 @@ public class JunctionsTest {
         Junctions.Branch exit = j.branches.get(1);
         assertTrue(exit.noEntry());
         assertEquals("Right: Exit (S2, no entry)", exit.describe());
+        assertEquals("→ \uD83D\uDD34 Exit ⛔", exit.alertText());
         assertFalse(j.branches.get(0).noEntry());
     }
 

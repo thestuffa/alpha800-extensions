@@ -47,6 +47,22 @@ final class Rain {
             }
         }
 
+        /** The alert's title, drawn large so kept short: "🌧️ 10 min" or "🌧️ Now". */
+        String alertTitle() {
+            String cloud = "\uD83C\uDF27\uFE0F ";
+            return kind == Kind.RAINING ? cloud + "Now" : cloud + duration(minutes);
+        }
+
+        /** The alert's second line, kept short: "light · 70%", "heavy" or "stops in 40 min". */
+        String alertDetail() {
+            switch (kind) {
+                case LATER: return chance >= 0 ? intensity(peakMmPerHour) + " · " + chance + "%"
+                        : intensity(peakMmPerHour);
+                case RAINING: return minutes >= 0 ? "stops in " + duration(minutes) : intensity(peakMmPerHour);
+                default: return null;
+            }
+        }
+
         /** The second line, e.g. "light, 1.2 mm/h · 70%" or "stops in 40 min". */
         String detail() {
             switch (kind) {

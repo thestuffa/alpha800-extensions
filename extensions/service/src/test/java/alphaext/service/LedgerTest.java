@@ -122,14 +122,12 @@ public class LedgerTest {
         Ledger.Bike b = ledger.active();
         assertNull(Ledger.alertTitle(ledger.due(b, NOW)));
         ledger.setUsed(b, item(ledger, "fork-lowers"), 55, NOW);
-        assertEquals("55 h of 50 h · Trailbike", Ledger.alertDetail(ledger.due(b, NOW), false));
+        assertEquals("\uD83D\uDD27 Due", Ledger.alertTitle(ledger.due(b, NOW)));
+        assertEquals("Fork lowers · 5 h over", Ledger.alertDetail(ledger.due(b, NOW), false));
         ledger.setUsed(b, item(ledger, "chain"), 510, NOW);
         List<Ledger.Status> due = ledger.due(b, NOW);
-        assertEquals("Service due: Fork lowers, Chain wear check", Ledger.alertTitle(due));
-        assertEquals("Fork lowers 55 h of 50 h · Chain wear check 510 of 500 km · Trailbike",
-                Ledger.alertDetail(due, false));
-        assertEquals("Fork lowers 55 h of 50 h · Chain wear check 317 of 311 mi · Trailbike",
-                Ledger.alertDetail(due, true));
+        assertEquals("\uD83D\uDD27 2 due", Ledger.alertTitle(due));
+        assertEquals("Fork lowers · Chain wear check", Ledger.alertDetail(due, false));
     }
 
     @Test

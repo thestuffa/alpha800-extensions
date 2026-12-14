@@ -16,8 +16,8 @@ Shows where the wind blows relative to your direction of travel, and warns you b
 - **Rain forecast** (graphical): when rain starts or stops where you are ("Rain in 25 min", "Raining", "Dry for
   5 h"), how heavy it is and its chance, and bars for each 15 minutes of the next 2 hours.
 - **Rain in** (numeric): minutes until rain is forecast, 0 while it rains.
-- **Rain alert:** once during a ride when rain is due within 30 minutes or has started, for example "Rain in
-  10 min" with "light, 2.1 mm/h · 89%". It warns again only after the forecast has been dry, or rain an hour
+- **Rain alert:** once during a ride when rain is due within 30 minutes or has started, short: "🌧️ 10 min"
+  with "light · 89%", or "🌧️ Now" with "stops in 40 min". It warns again only after the forecast has been dry, or rain an hour
   away. Turn it off on the extension's screen.
 
 ## Permissions

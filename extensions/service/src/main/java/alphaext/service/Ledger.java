@@ -228,7 +228,7 @@ final class Ledger {
     }
 
     /** Rides whose start times differ by more than this are different rides. */
-    static final long SAME_RIDE_MS = 120_000;
+    static final long SAME_RIDE_MS = 30_000;
 
     /**
      * A ride that started at startMillis is recording on the active bike. If another ride is still counted, the
@@ -293,32 +293,24 @@ final class Ledger {
         item.baseline = counter(bike, item.kind.unit, nowMillis) - Math.max(0, used);
     }
 
-    /** "Service due: Fork lowers" for the ride start alert, or null when nothing is due. */
+    /** The ride start alert's title, drawn large so only "🔧 Due" or "🔧 2 due"; null if nothing is due. */
     static String alertTitle(List<Status> due) {
         if (due.isEmpty()) return null;
-        StringBuilder s = new StringBuilder("Service due: ").append(due.get(0).item.kind.name);
-        int shown = 1;
-        for (; shown < due.size(); shown++) {
-            String next = ", " + due.get(shown).item.kind.name;
-            if (s.length() + next.length() + 4 > 100) break;
-            s.append(next);
-        }
-        if (shown < due.size()) s.append(" +").append(due.size() - shown);
-        return s.toString();
+        return "\uD83D\uDD27 " + (due.size() == 1 ? "Due" : due.size() + " due");
     }
 
-    /** "Fork lowers 52 h of 50 h · Chain wear check 510 of 500 km · Trailbike", or "52 h of 50 h · Trailbike". */
+    /** The alert's second line: "Fork lowers · 2 h over", or the names when several are due. */
     static String alertDetail(List<Status> due, boolean imperial) {
+        if (due.isEmpty()) return null;
+        if (due.size() == 1) {
+            String left = due.get(0).left(imperial);
+            if (left.startsWith("Due · ")) left = left.substring("Due · ".length());
+            return due.get(0).item.kind.name + " · " + left;
+        }
         StringBuilder s = new StringBuilder();
         for (Status st : due) {
             if (s.length() > 0) s.append(" · ");
-            // With one item the title already names it.
-            if (due.size() > 1) s.append(st.item.kind.name).append(' ');
-            s.append(st.usage(imperial));
-        }
-        Bike bike = due.isEmpty() ? null : due.get(0).bike;
-        if (bike != null && !LOCAL_ID.equals(bike.id) && bike.name != null && !bike.name.isEmpty()) {
-            s.append(" · ").append(due.get(0).bike.name);
+            s.append(st.item.kind.name);
         }
         return s.length() > 300 ? s.substring(0, 299) + "…" : s.toString();
     }

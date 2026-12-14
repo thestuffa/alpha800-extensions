@@ -3,15 +3,15 @@
 Counts ride hours on each bike and reminds you when a ride starts if a service is due: fork and shock service,
 brake pads, chain, tubeless sealant and more. APK: `alpha800-service`.
 
-<img src="docs/alert.png" width="240" alt="Reminder at the start of a ride: Service due: Fork lowers, 52 h of 50 h">
+<img src="docs/alert.png" width="240" alt="Reminder at the start of a ride: Due, Fork lowers 2.1 h over">
 
 <img src="docs/settings.png" width="240" alt="Service Tracker screen with the fork lowers overdue">
 <img src="docs/field.png" width="240" alt="Service Tracker screen with the Next service field preview">
 
 ## What it adds
 
-- **Service reminder** when a ride starts, if anything on the bike is due: "Service due: Fork lowers" and
-  "52 h of 50 h". Turn it off on the extension's screen.
+- **Service reminder** when a ride starts, if anything on the bike is due: "🔧 Due" and "Fork lowers · 2 h
+  over", or "🔧 2 due" and the items. Turn it off on the extension's screen.
 - **Next service** (graphical): the most worn item on the bike and what is left ("18 h left", or "Due · 2 h
   over" in red), with a bar that turns orange from 90% and red when due.
 - On the extension's screen, each bike's items: tick the ones you want, tap an item's numbers to set its interval

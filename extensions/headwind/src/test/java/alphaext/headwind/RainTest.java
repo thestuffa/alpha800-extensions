@@ -40,6 +40,8 @@ public class RainTest {
         assertEquals(80, o.chance);
         assertEquals("Rain in 50 min", o.headline());
         assertEquals("light, 2.0 mm/h · 80%", o.detail());
+        assertEquals("light · 80%", o.alertDetail());
+        assertEquals("\uD83C\uDF27\uFE0F " + Rain.duration(o.minutes), o.alertTitle());
     }
 
     @Test

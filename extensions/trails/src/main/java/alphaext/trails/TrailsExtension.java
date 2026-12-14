@@ -172,7 +172,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
                     result -> {});
         }
         if (trail == null || !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("announce", true)) return;
-        String title = "Trail: \"" + trail.name + "\"";
+        String dot = trail.dot();
+        String title = (dot.isEmpty() ? "" : dot + " ") + trail.name;
         link.system().showRideAlert("trail", title, null, ALERT_MS, result -> lastAlert = title + ": " + result.status());
     }
 
@@ -188,31 +189,24 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         alertedLat = next.lat;
         alertedLon = next.lon;
         if (!getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("junction-alert", true)) return;
-        // The alert has room for about two short lines each: name the ways off the trail, not carrying on.
+        // The title is drawn large, so it only has the turns and the distance ("← 60 m"); the trail names go on
+        // the smaller second line. The way carrying on isn't listed.
         String distance = alphaext.common.Units.distance(next.distanceMeters, link.profile());
         List<Junctions.Branch> exits = new ArrayList<>();
         for (Junctions.Branch b : next.branches) if (!b.continuing) exits.add(b);
-        String title, text;
-        if (exits.size() == 1) {
-            Junctions.Branch only = exits.get(0);
-            String name = only.words() + ": " + only.trail.displayName();
-            title = name.length() > 100 ? name.substring(0, 99) + "…" : name;
-            List<String> notes = new ArrayList<>();
-            if (only.noEntry()) notes.add("no entry");
-            if (only.trail.graded()) notes.add(only.trail.difficulty());
-            notes.add("in " + distance);
-            text = String.join(" · ", notes);
-        } else {
-            title = "Junction in " + distance;
-            StringBuilder detail = new StringBuilder();
-            for (Junctions.Branch b : exits) {
-                if (detail.length() > 0) detail.append(" · ");
-                detail.append(b.describe());
-            }
-            text = detail.length() > 300 ? detail.substring(0, 297) + "…" : detail.toString();
+        StringBuilder arrows = new StringBuilder();
+        List<String> names = new ArrayList<>();
+        for (Junctions.Branch b : exits) {
+            if (arrows.indexOf(b.alertArrow()) < 0) arrows.append(b.alertArrow());
+            names.add(exits.size() == 1 ? b.alertName() : b.alertText());
         }
+        String title = arrows + " " + distance;
+        String text = String.join("   ", names);
+        if (title.length() > 100) title = title.substring(0, 99) + "…";
+        if (text.length() > 300) text = text.substring(0, 299) + "…";
+        String shown = title;
         link.system().showRideAlert("junction", title, text, JUNCTION_ALERT_MS,
-                result -> lastAlert = title + ": " + result.status());
+                result -> lastAlert = shown + ": " + result.status());
     }
 
     static final String PREFS = "trails";

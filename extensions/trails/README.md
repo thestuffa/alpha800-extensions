@@ -17,14 +17,15 @@ on the ride map. It can also import your own trail files (Garmin `.img`). APK: `
 - **Map layer:** graded trails within 1.5 km of you, coloured by difficulty: S0 green, S1 blue, S2 red, S3 black
   (light grey on the night map), S4–S6 purple. IMBA ratings: green, blue, black. Up to 120 lines at a time. The
   trail you're riding is drawn wider (in grey if it has no grade).
-- **Trail alert:** after about 4 s on a named trail, a short alert: `Trail: "name"`. It shows again
+- **Trail alert:** after about 4 s on a named trail, a short alert with a difficulty dot and the name:
+  "🔴 Rollercoaster". 🟢 easy, 🔵 intermediate, 🔴 S2, ◆ black, 🟣 extreme. It shows again
   only for a different trail, or the same one after 2 minutes away. Turn it off on the extension's screen.
 - **Next junction** (graphical): the next junction within 150 m on the trail you're riding. One row per way
   out, with a turn arrow, the grade badge and the trail's name. Trails you can't ride in that direction say
   "no entry", other one-way trails "one-way". The way that carries on your trail is muted.
-- **Junction alert:** about 60 m before a junction where a named or graded trail branches off. With one branch:
-  "Bear left: Ridge Line" and "very hard · in 58 m". With several: "Junction in 60 m" and each branch. Turn it
-  off on the extension's screen.
+- **Junction alert:** about 60 m before a junction where a named or graded trail branches off: the turn and the
+  distance, "← 60 m", over the trail with its difficulty dot, "◆ Ridge Line". With several branches, each one
+  with its arrow. ⛔ marks a one-way trail you can't ride in. Turn it off on the extension's screen.
 
 ## Permissions
 

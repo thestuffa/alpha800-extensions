@@ -47,8 +47,26 @@ final class Junctions {
 
         String arrow() { return Junctions.arrow(turn); }
 
-        /** The turn in words, for alerts: the bike computer draws diagonal arrows as colour emoji. */
+        /** The turn in words. */
         String words() { return Junctions.words(turn); }
+
+        /**
+         * For alerts: "← 🔴 Rollercoaster", "→ ⚫ Exit ⛔". Only ←, ↑ and → there: the bike computer draws the diagonal
+         * arrows as colour emoji.
+         */
+        String alertText() {
+            return alertArrow() + " " + alertName();
+        }
+
+        /** "🔴 Rollercoaster", "⚫ Exit ⛔". */
+        String alertName() {
+            String dot = trail.dot();
+            return (dot.isEmpty() ? "" : dot + " ") + trail.displayName() + (noEntry() ? " ⛔" : "");
+        }
+
+        String alertArrow() {
+            return Math.abs(turn) < 25 ? "↑" : turn < 0 ? "←" : "→";
+        }
 
         /** For the alert: "Bear left: Ridge Line (S3)", "Right: Unnamed track", "Bear right: Loop (S2, no entry)". */
         String describe() {

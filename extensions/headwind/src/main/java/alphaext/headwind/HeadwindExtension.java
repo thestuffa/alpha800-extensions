@@ -118,13 +118,13 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
         if (link == null || rain == null || !link.ready() || !link.riding()) return;
         Rain.Outlook due = rainAlerter.update(rain.outlook(System.currentTimeMillis()));
         if (due == null || !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("rain-alert", true)) return;
-        String title = due.headline();
+        String title = due.alertTitle();
         FitRideWriter writer = fit;
         if (writer != null) {
             writer.writeEvent(java.util.Collections.singletonList(
                     FIT_RAIN_IN.value(due.kind == Rain.Kind.RAINING ? 0 : due.minutes)), result -> {});
         }
-        link.system().showRideAlert("rain", title, due.detail(), RAIN_ALERT_MS,
+        link.system().showRideAlert("rain", title, due.alertDetail(), RAIN_ALERT_MS,
                 result -> lastRainAlert = title + ": " + result.status());
     }
 

@@ -91,6 +91,21 @@ final class Trail {
      * Color by difficulty. mtb:scale follows the European convention (S0 green, S1 blue, S2 red, S3 black, S4 and up
      * purple); IMBA uses its own green circle, blue square, black diamond and double black diamond.
      */
+    /**
+     * A coloured dot for the difficulty in alerts, or "" without a grade. Black is a ◆ in the text colour: a black
+     * dot disappears on the dark alert.
+     */
+    String dot() {
+        switch (color()) {
+            case GREEN: return "\uD83D\uDFE2";
+            case BLUE: return "\uD83D\uDD35";
+            case RED: return "\uD83D\uDD34";
+            case BLACK: return "\u25C6";
+            case PURPLE: return "\uD83D\uDFE3";
+            default: return "";
+        }
+    }
+
     int color() {
         if (noBikes) return GRAY;
         if (scale >= 0) return new int[] {GREEN, BLUE, RED, BLACK, PURPLE, PURPLE, PURPLE}[scale];
