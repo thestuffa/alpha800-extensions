@@ -65,7 +65,8 @@ public final class TrailsActivity extends Activity
                 + "trail the wrong way. On the ride map, graded trails within 1.5 km are drawn in their "
                 + "difficulty color: S0 green, S1 blue, S2 red, S3 black, S4+ purple, no bikes gray.\n\n"
                 + "In Ride extensions allow ride location, network requests and map control; allow routes too "
-                + "to download trails along a selected course before you lose signal.");
+                + "to download trails along a selected course before you lose signal, and alerts, sounds and "
+                + "notifications for the trail name alert.");
         column.addView(help);
         status = new TextView(this);
         status.setPadding(0, pad, 0, pad / 2);
@@ -80,6 +81,13 @@ public final class TrailsActivity extends Activity
         clear.setText("Delete downloaded trails");
         clear.setOnClickListener(v -> store.clearCache());
         column.addView(clear);
+        android.widget.CheckBox announce = new android.widget.CheckBox(this);
+        announce.setText("Show \"Riding on …\" for a few seconds when you ride onto a named trail (allow alerts, "
+                + "sounds and notifications). The trail you're on is drawn wider on the map.");
+        announce.setChecked(getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE).getBoolean("announce", true));
+        announce.setOnCheckedChangeListener((v, on) ->
+                getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE).edit().putBoolean("announce", on).apply());
+        column.addView(announce);
         addImportSection(column, pad);
         column.addView(FieldTheme.chooser(this, this::render));
         TextView label = new TextView(this);
@@ -264,7 +272,8 @@ public final class TrailsActivity extends Activity
                 .append("\nRoutes: ").append(StatusText.access(link, ConfigurationListener.Scope.RIDE_ROUTE))
                 .append("\n\nDownloaded map squares: ").append(store.cachedTiles())
                 .append("\nWaiting to download: ").append(store.pendingCount())
-                .append("\nLast download: ").append(store.lastResult());
+                .append("\nLast download: ").append(store.lastResult())
+                .append("\nLast trail alert: ").append(TrailsExtension.lastAlert);
         RideRoute route = link.route();
         if (route == null) {
             s.append("\n\nNo course selected.");

@@ -178,7 +178,7 @@ public class TrailsTest {
         Trail longTrail = line(1, 0, 0, 44.0, 8.0, 600);
         Trail unrated = line(2, -1, 0, 44.0, 8.001, 10);
         Trail farAway = line(3, 1, 0, 45.0, 8.0, 10);
-        List<MapLines.Line> lines = MapLines.around(Arrays.asList(unrated, farAway, longTrail), 44.0, 8.0, 1_500, 120);
+        List<MapLines.Line> lines = MapLines.around(Arrays.asList(unrated, farAway, longTrail), 44.0, 8.0, 1_500, 120, null);
         assertEquals(3, lines.size());
         assertEquals("t1_0", lines.get(0).id);
         assertEquals(256, lines.get(0).lat.length);
@@ -186,7 +186,47 @@ public class TrailsTest {
         assertEquals(lines.get(0).lat[255], lines.get(1).lat[0], 0);
         assertEquals(600, 256 + 255 + lines.get(2).lat.length - 1);
         assertEquals(Trail.GREEN, lines.get(2).color);
-        assertEquals(2, MapLines.around(Collections.singletonList(longTrail), 44.0, 8.0, 1_500, 2).size());
+        assertEquals(2, MapLines.around(Collections.singletonList(longTrail), 44.0, 8.0, 1_500, 2, null).size());
+        // The trail being ridden is drawn even when unrated, and first.
+        List<MapLines.Line> riding = MapLines.around(Arrays.asList(longTrail, unrated), 44.0, 8.0, 1_500, 120, unrated);
+        assertEquals(unrated.id, riding.get(0).trailId);
+        assertEquals(Trail.GRAY, riding.get(0).color);
+        assertEquals(4, riding.size());
+    }
+
+    private static Trail named(long id, String name) {
+        return new Trail("k" + id, id, name, 1, -1, 0, false, "path", new double[] {44, 44.001},
+                new double[] {8, 8});
+    }
+
+    @Test
+    public void announcesATrailOnceTheRiderStaysOnIt() {
+        TrailAnnouncer announcer = new TrailAnnouncer();
+        Trail a = named(1, "Aina"), b = named(2, "Bosc"), unnamed = named(3, null);
+        assertNull(announcer.update(0, a));
+        assertNull(announcer.update(2_000, a));
+        assertEquals(a, announcer.update(4_000, a));
+        assertNull(announcer.update(5_000, a));              // once
+        // A moment on a neighbouring trail is GPS wobble.
+        assertNull(announcer.update(6_000, b));
+        assertNull(announcer.update(7_000, a));
+        assertNull(announcer.update(20_000, a));
+        // Another way with the same name is the same trail.
+        assertNull(announcer.update(21_000, named(9, "Aina")));
+        // Settling on another trail announces it; unnamed trails are never announced.
+        assertNull(announcer.update(30_000, b));
+        assertEquals(b, announcer.update(34_000, b));
+        assertNull(announcer.update(40_000, unnamed));
+        assertNull(announcer.update(50_000, unnamed));
+        // Back on Bosc soon after: not again. After a long time away: again.
+        assertNull(announcer.update(60_000, b));
+        assertNull(announcer.update(70_000, b));
+        assertNull(announcer.update(300_000, null));
+        assertNull(announcer.update(301_000, b));
+        assertEquals(b, announcer.update(305_000, b));
+        announcer.reset();
+        assertNull(announcer.update(306_000, b));
+        assertEquals(b, announcer.update(310_000, b));
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.xcadey.sdk.FieldViewConfig;
 import com.xcadey.sdk.MapCoordinate;
 import com.xcadey.sdk.MapOverlayChange;
 import com.xcadey.sdk.RideMetrics;
+import com.xcadey.sdk.RideState;
 import com.xcadey.sdk.RidingLocation;
 import com.xcadey.sdk.XcadeyExtension;
 
@@ -31,6 +32,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     static final int MAX_MAP_LINES = BuildConfig.MAX_LINES;
     private static final double MAP_REFRESH_M = 200;
     private static final float LINE_WIDTH_DP = 4;
+    /** The trail being ridden is drawn wider. */
+    private static final float RIDING_WIDTH_DP = 9;
     private static final int NIGHT_BLACK = 0xFFE0E0E0;
 
     private volatile HostLink link;
@@ -43,7 +46,19 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     private volatile String message = "Waiting for GPS";
 
     private MapOverlayChange.Emitter map;
-    private final Map<String, Integer> published = new HashMap<>();
+    /** Line id → its color and width as last sent. */
+    private final Map<String, String> published = new HashMap<>();
+    /** The trail drawn wide, or 0. */
+    private long mapRidingId;
+    private final TrailAnnouncer announcer = new TrailAnnouncer();
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable resend = () -> {
+        published.clear();
+        refreshMap(true);
+    };
+    private RideState lastRideState;
+    /** The last "Riding on" alert and the host's answer, for the settings screen. */
+    static volatile String lastAlert = "none yet";
     private double mapLat = Double.NaN, mapLon = Double.NaN;
     /** Black trails are drawn light on the night map. */
     private boolean mapDark;
@@ -76,6 +91,9 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         this.link = link;
         store.attach(link);
         store.prefetch(link.route());
+        RideState state = link.rideState();
+        if (state != lastRideState && state == RideState.IDLE) announcer.reset();
+        lastRideState = state;
         RidingLocation location = link.location();
         // A test build doesn't wait for the host's location, which may not come indoors.
         boolean testStart = TESTING && location == null && here == null && link.riding();
@@ -119,8 +137,26 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
                     + match.trail.difficulty() + (match.trail.imported() ? ", imported" : ", OSM") + ", "
                     + Math.round(match.distanceMeters) + " m" + (match.onTrail ? " (on it)" : ""));
         }
+        Trail riding = match != null && match.onTrail ? match.trail : null;
+        if ((riding == null ? 0 : riding.id) != mapRidingId) mapDirty = true;
+        announce(riding);
         updateMessage();
     }
+
+    /** Shows "Riding on …" for a few seconds when the rider settles on a named trail (setting "announce"). */
+    private void announce(Trail riding) {
+        HostLink link = this.link;
+        if (link == null || !link.riding()) return;
+        Trail trail = announcer.update(android.os.SystemClock.elapsedRealtime(), riding);
+        if (trail == null || !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("announce", true)) return;
+        // The alert's title has room for two short lines: the name goes there, whole.
+        String title = trail.name;
+        String detail = "Riding on · " + trail.difficulty() + (trail.oneway != 0 ? " · one-way" : "");
+        link.system().showRideAlert("trail", title, detail, ALERT_MS, result -> lastAlert = title + ": " + result.status());
+    }
+
+    static final String PREFS = "trails";
+    private static final int ALERT_MS = 4000;
 
     private void updateMessage() {
         HostLink link = this.link;
@@ -168,8 +204,16 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         published.clear();
         mapDirty = true;
         refreshMap(true);
+        // Lines sent while the ride's map page is still being built are sometimes not drawn until the page is
+        // rebuilt: send them all again a little later.
+        main.removeCallbacks(resend);
+        main.postDelayed(resend, 5_000);
+        main.postDelayed(resend, 15_000);
         return () -> {
-            if (map == emitter) map = null;
+            if (map == emitter) {
+                map = null;
+                main.removeCallbacks(resend);
+            }
         };
     }
 
@@ -182,20 +226,24 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         boolean moved = Double.isNaN(mapLat) || Geo.distance(mapLat, mapLon, lat, lon) > MAP_REFRESH_M;
         boolean dark = theme().dark;
         if (!force && !moved && !mapDirty && dark == mapDark) return;
+        Matcher.Match current = match;
+        Trail riding = current != null && current.onTrail ? current.trail : null;
+        mapRidingId = riding == null ? 0 : riding.id;
         mapDark = dark;
         mapLat = lat;
         mapLon = lon;
         mapDirty = false;
 
         Map<String, MapOverlayChange> wanted = new HashMap<>();
-        Map<String, Integer> colors = new HashMap<>();
+        Map<String, String> styles = new HashMap<>();
         for (MapLines.Line line : MapLines.around(store.trailsNear(lat, lon, MAP_RADIUS_M), lat, lon,
-                MAP_RADIUS_M, MAX_MAP_LINES)) {
+                MAP_RADIUS_M, MAX_MAP_LINES, riding)) {
             List<MapCoordinate> points = new ArrayList<>(line.lat.length);
             for (int i = 0; i < line.lat.length; i++) points.add(new MapCoordinate(line.lat[i], line.lon[i]));
             int color = dark && line.color == Trail.BLACK ? NIGHT_BLACK : line.color;
-            wanted.put(line.id, MapOverlayChange.polyline(line.id, points, color, LINE_WIDTH_DP));
-            colors.put(line.id, color);
+            float width = riding != null && line.trailId == riding.id ? RIDING_WIDTH_DP : LINE_WIDTH_DP;
+            wanted.put(line.id, MapOverlayChange.polyline(line.id, points, color, width));
+            styles.put(line.id, color + "/" + width);
         }
         List<MapOverlayChange> changes = new ArrayList<>();
         Set<String> gone = new HashSet<>(published.keySet());
@@ -205,10 +253,10 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
             published.remove(id);
         }
         for (Map.Entry<String, MapOverlayChange> entry : wanted.entrySet()) {
-            Integer color = colors.get(entry.getKey());
-            if (color.equals(published.get(entry.getKey()))) continue;
+            String style = styles.get(entry.getKey());
+            if (style.equals(published.get(entry.getKey()))) continue;
             changes.add(entry.getValue());
-            published.put(entry.getKey(), color);
+            published.put(entry.getKey(), style);
         }
         // The host takes at most 16 changes per batch.
         for (int i = 0; i < changes.size(); i += 16) {
