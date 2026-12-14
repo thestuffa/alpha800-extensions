@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.xcadey.sdk.BikeConfiguration;
 import com.xcadey.sdk.ConfigurationListener;
 import com.xcadey.sdk.LiveRideListener;
 import com.xcadey.sdk.RideMetrics;
@@ -45,12 +46,14 @@ public final class HostLink implements XcadeySystem.Listener, ConfigurationListe
 
     private volatile XcadeySystem.Status status = XcadeySystem.Status.DISCONNECTED;
     private volatile RideState rideState = RideState.IDLE;
+    private volatile boolean rideStateKnown;
     private volatile Boolean metricsGranted;
     private volatile RideMetrics metrics;
     private volatile RiderProfile profile;
     private volatile RidingLocation location;
     private volatile RideNavigation navigation;
     private volatile RideRoute route;
+    private volatile List<BikeConfiguration> bikes;
 
     private HostLink(Context context, Set<Scope> scopes, boolean liveMetrics) {
         this.system = new XcadeySystem(context.getApplicationContext());
@@ -90,12 +93,16 @@ public final class HostLink implements XcadeySystem.Listener, ConfigurationListe
     public XcadeySystem.Status status() { return status; }
     public RideState rideState() { return rideState; }
     public boolean riding() { return rideState != RideState.IDLE; }
+    /** False until the host has reported the ride state on this connection. */
+    public boolean rideStateKnown() { return rideStateKnown; }
     public RideMetrics metrics() { return metrics; }
     public Boolean metricsGranted() { return metricsGranted; }
     public RiderProfile profile() { return profile; }
     public RidingLocation location() { return location; }
     public RideNavigation navigation() { return navigation; }
     public RideRoute route() { return route; }
+    /** The saved bikes, or null until the host sends them. */
+    public List<BikeConfiguration> bikes() { return bikes; }
 
     /** Null until the host answers for that scope. */
     public synchronized Access access(Scope scope) { return access.get(scope); }
@@ -120,6 +127,7 @@ public final class HostLink implements XcadeySystem.Listener, ConfigurationListe
     @Override
     public void onStatus(XcadeySystem.Status next) {
         status = next;
+        if (next != XcadeySystem.Status.READY) rideStateKnown = false;
         main.removeCallbacks(reconnect);
         if (!closed) {
             switch (next) {
@@ -142,6 +150,7 @@ public final class HostLink implements XcadeySystem.Listener, ConfigurationListe
     @Override
     public void onRideState(RideState state) {
         rideState = state == null ? RideState.IDLE : state;
+        rideStateKnown = state != null;
         changed();
     }
 
@@ -169,6 +178,7 @@ public final class HostLink implements XcadeySystem.Listener, ConfigurationListe
                 case RIDING_LOCATION: location = null; break;
                 case RIDE_NAVIGATION: navigation = null; break;
                 case RIDE_ROUTE: route = null; break;
+                case BIKES: bikes = null; break;
                 default: break;
             }
         }
@@ -190,6 +200,12 @@ public final class HostLink implements XcadeySystem.Listener, ConfigurationListe
     @Override
     public void onRideNavigation(RideNavigation next) {
         navigation = next;
+        changed();
+    }
+
+    @Override
+    public void onBikes(List<BikeConfiguration> next) {
+        bikes = next;
         changed();
     }
 

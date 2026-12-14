@@ -1,0 +1,6 @@
+<xcadey-extension id="service-tracker" fitFile="true">
+    <data-field id="next-service" label="Next service" graphical="true"
+        description="The most worn service item on your bike: what is left before it is due"
+        icon="@android:drawable/ic_menu_manage"
+        inputs="elapsedSeconds" />
+</xcadey-extension>

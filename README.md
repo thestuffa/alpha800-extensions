@@ -6,10 +6,11 @@ Each extension is its own app, so install only the ones you want.
 
 | Extension | What it adds |
 | --- | --- |
-| [**MTB Trails**](extensions/trails) | The OpenStreetMap trail you're riding with its MTB difficulty and one-way warnings, and graded trails on the ride map. Can import your own trail files (Garmin `.img`). |
+| [**MTB Trails**](extensions/trails) | The OpenStreetMap trail you're riding with its MTB difficulty and one-way warnings, the next junction and where each way goes, and graded trails on the ride map. Can import your own trail files (Garmin `.img`). |
 | [**MTB Dynamics**](extensions/dynamics) | Jumps and airtime, Grit (how rough and steep) and Flow (braking on descents), from the built-in accelerometer. |
 | [**Next Descent**](extensions/descent) | The next downhill on your course: drop, length, steepest grade and tight turns. |
-| [**Headwind**](extensions/headwind) | Where the wind blows relative to your direction of travel, plus wind speed, gusts and air temperature. |
+| [**Headwind**](extensions/headwind) | Where the wind blows relative to your direction of travel, plus wind speed, gusts, air temperature, and a rain forecast with an alert before it rains. |
+| [**Service Tracker**](extensions/service) | Ride hours per bike and service reminders when a ride starts: fork, shock, brake pads, chain, sealant. |
 
 <img src="extensions/trails/docs/map.png" width="200" alt="MTB Trails on the ride map">
 
@@ -22,6 +23,9 @@ Each extension is its own app, so install only the ones you want.
    allow the permissions its README lists.
 4. Add its fields in **Activity modes → Data pages → Extension fields**. Graphical fields work best in a
    full-width slot.
+
+Installing an update that adds fields makes the XCADEY app disable the extension and clear its permissions:
+enable it and allow them again.
 
 Each extension's own screen shows its connection, permissions and status, a preview of its fields, and the
 **Field colours** setting. Fields follow the XCADEY app's night theme: **Auto (sunrise/sunset)** matches the
