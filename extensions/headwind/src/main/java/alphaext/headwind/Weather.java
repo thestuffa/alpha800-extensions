@@ -53,6 +53,9 @@ final class Weather {
     private static final String PREFS = "weather";
 
     private static volatile Snapshot current;
+    private static volatile Rain rain;
+    /** Told on the main thread when a new forecast arrives. */
+    static volatile Runnable onUpdate;
     private static volatile String lastResult = "No request yet";
     private static boolean loaded;
     private static boolean fetching;
@@ -62,7 +65,18 @@ final class Weather {
 
     static Snapshot current() { return current; }
 
+    /** The rain forecast from the last fetch, kept between rides: it stays useful for a few hours. */
+    static Rain rain() { return rain; }
+
     static String lastResult() { return lastResult; }
+
+    /** Debug builds only: replaces the forecast with a made-up one, as if it had just arrived. */
+    static void simulate(Rain fake) {
+        rain = fake;
+        lastResult = "Simulated rain forecast";
+        Runnable listener = onUpdate;
+        if (listener != null) listener.run();
+    }
 
     /** Loads the last stored snapshot so a rebound field has something to show at once. */
     static synchronized void restore(Context context) {
@@ -70,6 +84,12 @@ final class Weather {
         loaded = true;
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.contains("fetchedAt")) return;
+        try {
+            String stored = prefs.getString("rain", null);
+            if (stored != null) rain = Rain.parse(new JSONObject(stored));
+        } catch (Exception ignored) {
+            // An unreadable old forecast is simply dropped.
+        }
         current = new Snapshot(prefs.getFloat("wind", 0), prefs.getFloat("from", 0), prefs.getFloat("gust", 0),
                 prefs.getFloat("temperature", 0), prefs.getFloat("latitude", 0), prefs.getFloat("longitude", 0),
                 prefs.getLong("fetchedAt", 0));
@@ -100,7 +120,9 @@ final class Weather {
         double lat = Math.round(latitude * 100) / 100.0;
         double lon = Math.round(longitude * 100) / 100.0;
         String url = String.format(Locale.ROOT, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
-                + "&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms",
+                + "&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms"
+                + "&minutely_15=precipitation&forecast_minutely_15=24&hourly=precipitation_probability"
+                + "&forecast_hours=7&timeformat=unixtime",
                 lat, lon);
         Context app = context.getApplicationContext();
         link.system().makeHttpRequest("GET", url, Collections.singletonMap("Accept", "application/json"), null,
@@ -120,14 +142,18 @@ final class Weather {
             return;
         }
         try {
-            JSONObject now = new JSONObject(new String(result.httpBody(), StandardCharsets.UTF_8))
-                    .getJSONObject("current");
+            JSONObject root = new JSONObject(new String(result.httpBody(), StandardCharsets.UTF_8));
+            JSONObject now = root.getJSONObject("current");
+            Rain nextRain = root.has("minutely_15") ? Rain.parse(root) : null;
             Snapshot next = new Snapshot(now.getDouble("wind_speed_10m"), now.getDouble("wind_direction_10m"),
                     now.optDouble("wind_gusts_10m", now.getDouble("wind_speed_10m")),
                     now.getDouble("temperature_2m"), lat, lon, System.currentTimeMillis());
             current = next;
+            if (nextRain != null) rain = nextRain;
             lastResult = "Updated via " + result.httpTransport();
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            SharedPreferences.Editor edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
+            if (nextRain != null) edit.putString("rain", nextRain.toJson());
+            edit
                     .putFloat("wind", (float) next.windMetersPerSecond)
                     .putFloat("from", (float) next.windFromDegrees)
                     .putFloat("gust", (float) next.gustMetersPerSecond)
@@ -136,6 +162,8 @@ final class Weather {
                     .putFloat("longitude", (float) lon)
                     .putLong("fetchedAt", next.fetchedAtMillis)
                     .apply();
+            Runnable listener = onUpdate;
+            if (listener != null) listener.run();
         } catch (Exception e) {
             lastResult = "Unexpected answer: " + e.getMessage();
         }

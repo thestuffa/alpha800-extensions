@@ -1,4 +1,4 @@
-<xcadey-extension id="headwind">
+<xcadey-extension id="headwind" fitFile="true">
     <data-field id="wind-arrow" label="Headwind arrow" graphical="true"
         description="Where the wind blows relative to your heading: down is a headwind"
         icon="@android:drawable/ic_menu_compass"
@@ -19,4 +19,12 @@
         description="Air temperature at 2 m from Open-Meteo"
         icon="@android:drawable/ic_menu_compass"
         inputs="speedMetersPerSecond" preview="18" />
+    <data-field id="rain-forecast" label="Rain forecast" graphical="true"
+        description="Rain in the next 2 hours where you are: when it starts or stops, and how heavy"
+        icon="@android:drawable/ic_menu_compass"
+        inputs="speedMetersPerSecond" />
+    <data-field id="rain-in" label="Rain in" unit="min" decimals="0"
+        description="Minutes until rain is forecast where you are; 0 while it rains"
+        icon="@android:drawable/ic_menu_compass"
+        inputs="speedMetersPerSecond" preview="25" />
 </xcadey-extension>

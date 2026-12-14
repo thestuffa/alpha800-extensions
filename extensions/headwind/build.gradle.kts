@@ -17,10 +17,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 base { archivesName.set("alpha800-headwind") }
 
 dependencies {
     implementation(project(":common"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
