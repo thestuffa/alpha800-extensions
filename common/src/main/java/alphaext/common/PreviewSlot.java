@@ -17,12 +17,18 @@ public final class PreviewSlot {
         this.width = width;
         this.height = height;
         view = new FrameLayout(context);
-        GradientDrawable border = new GradientDrawable();
-        border.setStroke(1, 0xFFBBBBBB);
-        view.setBackground(border);
+        setDark(false);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, height);
         params.topMargin = 8;
         view.setLayoutParams(params);
+    }
+
+    /** A dark slot shows how the field looks on the XCADEY app's night theme. */
+    public void setDark(boolean dark) {
+        GradientDrawable border = new GradientDrawable();
+        border.setStroke(1, 0xFFBBBBBB);
+        if (dark) border.setColor(0xFF141414);
+        view.setBackground(border);
     }
 
     public void show(RemoteViews views) {

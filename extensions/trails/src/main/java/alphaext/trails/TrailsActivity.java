@@ -12,6 +12,7 @@ import android.widget.TextView;
 import com.xcadey.sdk.ConfigurationListener;
 import com.xcadey.sdk.RideRoute;
 
+import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
 import alphaext.common.PreviewSlot;
 import alphaext.common.StatusText;
@@ -61,6 +62,7 @@ public final class TrailsActivity extends Activity implements HostLink.Observer,
         clear.setText("Delete downloaded trails");
         clear.setOnClickListener(v -> store.clearCache());
         column.addView(clear);
+        column.addView(FieldTheme.chooser(this, this::render));
         TextView label = new TextView(this);
         label.setText("\nPreview (sample trails)");
         column.addView(label);
@@ -139,8 +141,11 @@ public final class TrailsActivity extends Activity implements HostLink.Observer,
         if (probeResult != null) s.append("\n\n").append(probeResult);
         status.setText(s);
         Matcher.Match[] samples = {Samples.onTrail(), Samples.wrongWay(), Samples.imba(), Samples.offTrail()};
+        FieldTheme theme = FieldTheme.current(this, null, null);
         for (int i = 0; i < slots.length; i++) {
-            slots[i].show(TrailField.views(this, samples[i], null, link.profile(), slots[i].width, slots[i].height));
+            slots[i].setDark(theme.dark);
+            slots[i].show(TrailField.views(this, samples[i], null, link.profile(), slots[i].width, slots[i].height,
+                    theme));
         }
     }
 }

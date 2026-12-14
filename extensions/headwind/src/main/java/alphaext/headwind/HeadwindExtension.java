@@ -14,6 +14,7 @@ import com.xcadey.sdk.FieldViewConfig;
 import com.xcadey.sdk.GraphicFieldConfig;
 import com.xcadey.sdk.NumericFieldConfig;
 import com.xcadey.sdk.RiderProfile;
+import com.xcadey.sdk.RidingLocation;
 import com.xcadey.sdk.RideMetrics;
 import com.xcadey.sdk.XcadeyExtension;
 
@@ -21,6 +22,7 @@ import java.util.EnumSet;
 import java.util.Locale;
 
 import alphaext.common.FieldCanvas;
+import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
 import alphaext.common.Units;
 
@@ -52,6 +54,10 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
     @Override
     public void onHostChanged(HostLink link) {
         Heading.update(link.location());
+        if (link.location() != null) {
+            FieldTheme.remember(this, link.location().coordinate().latitude(),
+                    link.location().coordinate().longitude());
+        }
         Weather.refreshIfNeeded(this, link, false);
     }
 
@@ -66,7 +72,7 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
         switch (fieldId) {
             case "wind-arrow":
                 return FieldValue.graphic(arrowViews(this, weather, heading, profile, FieldCanvas.width(config),
-                        FieldCanvas.height(config)));
+                        FieldCanvas.height(config), theme(link)));
             case "headwind-speed":
                 if (weather == null) return status(config, "No weather");
                 if (heading == null) return status(config, "No heading");
@@ -88,6 +94,12 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
         }
     }
 
+    private FieldTheme theme(HostLink link) {
+        RidingLocation location = link == null ? null : link.location();
+        if (location == null) return FieldTheme.current(this, null, null);
+        return FieldTheme.current(this, location.coordinate().latitude(), location.coordinate().longitude());
+    }
+
     /** Wind component against the rider in m/s; negative is a tailwind. */
     static double headwind(Weather.Snapshot weather, double heading) {
         return weather.windMetersPerSecond * Math.cos(Math.toRadians(weather.windFromDegrees - heading));
@@ -105,13 +117,17 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
 
     /** The Headwind arrow field. Shared with the preview on the settings screen. */
     static RemoteViews arrowViews(Context context, Weather.Snapshot weather, Double heading, RiderProfile profile,
-            int width, int height) {
-        return FieldCanvas.fitted(pixels -> arrowViews(context, weather, heading, profile, width, height, pixels));
+            int width, int height, FieldTheme theme) {
+        return FieldCanvas.fitted(pixels -> arrowViews(context, weather, heading, profile, width, height, theme,
+                pixels));
     }
 
     private static RemoteViews arrowViews(Context context, Weather.Snapshot weather, Double heading,
-            RiderProfile profile, int width, int height, int pixels) {
+            RiderProfile profile, int width, int height, FieldTheme theme, int pixels) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.wind_field);
+        views.setTextColor(R.id.speed, theme.text);
+        views.setTextColor(R.id.unit, theme.muted);
+        views.setTextColor(R.id.detail, theme.muted);
         int side = Math.max(16, Math.min(height - 8, width * 2 / 5));
         // Text gets the rest of the width: about three digits and the unit on the first line, the detail below.
         int text = Math.max(40, width - side - 16);

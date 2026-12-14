@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 
 import alphaext.common.FieldCanvas;
+import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
 
 public final class TrailsExtension extends XcadeyExtension implements HostLink.Observer, TrailStore.Listener {
@@ -30,6 +31,7 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     static final int MAX_MAP_LINES = BuildConfig.MAX_LINES;
     private static final double MAP_REFRESH_M = 200;
     private static final float LINE_WIDTH_DP = 4;
+    private static final int NIGHT_BLACK = 0xFFE0E0E0;
 
     private volatile HostLink link;
     private TrailStore store;
@@ -41,6 +43,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     private MapOverlayChange.Emitter map;
     private final Map<String, Integer> published = new HashMap<>();
     private double mapLat = Double.NaN, mapLon = Double.NaN;
+    /** Black trails are drawn light on the night map. */
+    private boolean mapDark;
     private boolean mapDirty;
 
     @Override
@@ -77,6 +81,7 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         }
         lastLocation = location;
         MapCoordinate here = position(location);
+        FieldTheme.remember(this, here.latitude(), here.longitude());
         heading.update(here.latitude(), here.longitude(),
                 Double.isNaN(BuildConfig.TEST_HEADING) ? location.headingDegrees() : (Double) BuildConfig.TEST_HEADING);
         store.ensureAround(here.latitude(), here.longitude());
@@ -134,12 +139,20 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         if (!"current-trail".equals(fieldId)) return null;
         int width = FieldCanvas.width(config);
         int height = FieldCanvas.height(config);
+        FieldTheme theme = theme();
         if (config.isPreview()) {
-            return FieldValue.graphic(TrailField.views(this, Samples.onTrail(), null, null, width, height));
+            return FieldValue.graphic(TrailField.views(this, Samples.onTrail(), null, null, width, height, theme));
         }
         HostLink current = link;
         return FieldValue.graphic(TrailField.views(this, match, message, current == null ? null : current.profile(),
-                width, height));
+                width, height, theme));
+    }
+
+    private FieldTheme theme() {
+        RidingLocation location = lastLocation;
+        if (location == null) return FieldTheme.current(this, null, null);
+        MapCoordinate here = position(location);
+        return FieldTheme.current(this, here.latitude(), here.longitude());
     }
 
     @Override
@@ -160,7 +173,9 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         if (emitter == null || location == null) return;
         double lat = position(location).latitude(), lon = position(location).longitude();
         boolean moved = Double.isNaN(mapLat) || Geo.distance(mapLat, mapLon, lat, lon) > MAP_REFRESH_M;
-        if (!force && !moved && !mapDirty) return;
+        boolean dark = theme().dark;
+        if (!force && !moved && !mapDirty && dark == mapDark) return;
+        mapDark = dark;
         mapLat = lat;
         mapLon = lon;
         mapDirty = false;
@@ -171,8 +186,9 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
                 MAP_RADIUS_M, MAX_MAP_LINES)) {
             List<MapCoordinate> points = new ArrayList<>(line.lat.length);
             for (int i = 0; i < line.lat.length; i++) points.add(new MapCoordinate(line.lat[i], line.lon[i]));
-            wanted.put(line.id, MapOverlayChange.polyline(line.id, points, line.color, LINE_WIDTH_DP));
-            colors.put(line.id, line.color);
+            int color = dark && line.color == Trail.BLACK ? NIGHT_BLACK : line.color;
+            wanted.put(line.id, MapOverlayChange.polyline(line.id, points, color, LINE_WIDTH_DP));
+            colors.put(line.id, color);
         }
         List<MapOverlayChange> changes = new ArrayList<>();
         Set<String> gone = new HashSet<>(published.keySet());

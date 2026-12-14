@@ -1,0 +1,136 @@
+package alphaext.common;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.TextView;
+
+/**
+ * Text colours for graphical fields, which must match the XCADEY app's light or night theme. The SDK doesn't say
+ * which one is on, so AUTO follows the sun like the app's "Auto (Sunrise/Sunset)" theme setting: night while the
+ * sun is below the horizon at the rider's position. LIGHT and DARK are for riders who fix the app's theme.
+ */
+public final class FieldTheme {
+    public enum Mode { AUTO, LIGHT, DARK }
+
+    public static final FieldTheme LIGHT = new FieldTheme(false, 0xFF202020, 0xFF6B6B6B, 0xFFD32F2F);
+    public static final FieldTheme DARK = new FieldTheme(true, 0xFFF2F2F2, 0xFFB4B4B4, 0xFFFF6E6E);
+
+    private static final String PREFS = "field_theme";
+    /** Sunrise and sunset are when the sun's upper edge meets the horizon, refraction included. */
+    private static final double HORIZON_DEGREES = -0.833;
+
+    public final boolean dark;
+    public final int text;
+    public final int muted;
+    public final int warning;
+
+    private FieldTheme(boolean dark, int text, int muted, int warning) {
+        this.dark = dark;
+        this.text = text;
+        this.muted = muted;
+        this.warning = warning;
+    }
+
+    public static Mode mode(Context context) {
+        String value = prefs(context).getString("mode", Mode.AUTO.name());
+        try {
+            return Mode.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            return Mode.AUTO;
+        }
+    }
+
+    public static void setMode(Context context, Mode mode) {
+        prefs(context).edit().putString("mode", mode.name()).apply();
+    }
+
+    /**
+     * The theme for a field now. lat and lon may be null before the first fix; AUTO then uses the last position
+     * seen (kept on the device, rounded to about 1 km), or the light theme if there is none.
+     */
+    public static FieldTheme current(Context context, Double lat, Double lon) {
+        switch (mode(context)) {
+            case LIGHT: return LIGHT;
+            case DARK: return DARK;
+            default:
+        }
+        SharedPreferences prefs = prefs(context);
+        if (lat != null && lon != null) {
+            remember(context, lat, lon);
+        } else if (prefs.contains("lat")) {
+            lat = (double) prefs.getFloat("lat", 0);
+            lon = (double) prefs.getFloat("lon", 0);
+        } else {
+            return LIGHT;
+        }
+        return isNight(lat, lon, System.currentTimeMillis()) ? DARK : LIGHT;
+    }
+
+    /** Keeps the rider's position, rounded to about 1 km, for AUTO before the next fix. Stays on the device. */
+    public static void remember(Context context, double lat, double lon) {
+        SharedPreferences prefs = prefs(context);
+        float roundedLat = Math.round(lat * 100) / 100f, roundedLon = Math.round(lon * 100) / 100f;
+        if (prefs.getFloat("lat", Float.NaN) != roundedLat || prefs.getFloat("lon", Float.NaN) != roundedLon) {
+            prefs.edit().putFloat("lat", roundedLat).putFloat("lon", roundedLon).apply();
+        }
+    }
+
+    /** True while the sun is below the horizon at this place and time. */
+    public static boolean isNight(double lat, double lon, long millis) {
+        return sunElevationDegrees(lat, lon, millis) < HORIZON_DEGREES;
+    }
+
+    /** The sun's elevation above the horizon, from the low-precision formulas in the Astronomical Almanac. */
+    public static double sunElevationDegrees(double lat, double lon, long millis) {
+        double n = millis / 86_400_000.0 + 2440587.5 - 2451545.0; // days since J2000
+        double meanLongitude = 280.460 + 0.9856474 * n;
+        double anomaly = Math.toRadians(normalize(357.528 + 0.9856003 * n));
+        double ecliptic = Math.toRadians(normalize(meanLongitude + 1.915 * Math.sin(anomaly)
+                + 0.020 * Math.sin(2 * anomaly)));
+        double obliquity = Math.toRadians(23.439 - 0.0000004 * n);
+        double rightAscension = Math.atan2(Math.cos(obliquity) * Math.sin(ecliptic), Math.cos(ecliptic));
+        double declination = Math.asin(Math.sin(obliquity) * Math.sin(ecliptic));
+        double siderealDegrees = normalize(280.46061837 + 360.98564736629 * n + lon);
+        double hourAngle = Math.toRadians(siderealDegrees) - rightAscension;
+        double phi = Math.toRadians(lat);
+        return Math.toDegrees(Math.asin(Math.sin(phi) * Math.sin(declination)
+                + Math.cos(phi) * Math.cos(declination) * Math.cos(hourAngle)));
+    }
+
+    /** The settings-screen control for the mode; onChange runs after the rider picks one. */
+    public static LinearLayout chooser(Context context, Runnable onChange) {
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView label = new TextView(context);
+        label.setText("\nField colours (match the XCADEY app's theme setting)");
+        box.addView(label);
+        RadioGroup group = new RadioGroup(context);
+        String[] names = {"Auto (sunrise/sunset)", "Light", "Dark"};
+        Mode[] modes = Mode.values();
+        Mode current = mode(context);
+        for (int i = 0; i < modes.length; i++) {
+            RadioButton button = new RadioButton(context);
+            button.setId(1000 + i);
+            button.setText(names[i]);
+            group.addView(button);
+            if (modes[i] == current) button.setChecked(true);
+        }
+        group.setOnCheckedChangeListener((g, id) -> {
+            setMode(context, modes[id - 1000]);
+            onChange.run();
+        });
+        box.addView(group);
+        return box;
+    }
+
+    private static double normalize(double degrees) {
+        return ((degrees % 360) + 360) % 360;
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+}

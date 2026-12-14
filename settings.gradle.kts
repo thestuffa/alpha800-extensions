@@ -19,6 +19,14 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "alpha800-extensions"
-include(":common", ":headwind", ":trails")
-// Work in progress, not published yet.
-if (file("routegraph").exists()) include(":routegraph")
+include(":common")
+
+// Every folder in extensions/ with a build.gradle.kts is an extension module, named after its folder
+// (":trails" for extensions/trails).
+file("extensions").listFiles()
+    ?.filter { File(it, "build.gradle.kts").exists() }
+    ?.sortedBy { it.name }
+    ?.forEach { dir ->
+        include(":${dir.name}")
+        project(":${dir.name}").projectDir = dir
+    }

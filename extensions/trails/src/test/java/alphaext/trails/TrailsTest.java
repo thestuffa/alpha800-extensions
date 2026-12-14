@@ -196,4 +196,17 @@ public class TrailsTest {
         assertEquals(170, Geo.angle(10, 200), 1e-9);
         assertEquals(0, Geo.toSegment(44.0005, 8.0, 44.0, 8.0, 44.001, 8.0), 1e-6);
     }
+
+    @Test
+    public void followsTheSunForNightColours() {
+        // Finale Ligure on 14 December 2026: sunrise about 07:55 and sunset about 16:42 local time (UTC+1).
+        long day = java.time.Instant.parse("2026-12-14T00:00:00Z").toEpochMilli();
+        long hour = 3_600_000L;
+        assertTrue(alphaext.common.FieldTheme.isNight(44.17, 8.34, day + 6 * hour));
+        assertFalse(alphaext.common.FieldTheme.isNight(44.17, 8.34, day + 7 * hour + 20 * 60_000));
+        assertFalse(alphaext.common.FieldTheme.isNight(44.17, 8.34, day + 12 * hour));
+        assertFalse(alphaext.common.FieldTheme.isNight(44.17, 8.34, day + 15 * hour + 20 * 60_000));
+        assertTrue(alphaext.common.FieldTheme.isNight(44.17, 8.34, day + 16 * hour + 10 * 60_000));
+        assertEquals(22.4, alphaext.common.FieldTheme.sunElevationDegrees(44.17, 8.34, day + 11 * hour), 1.0);
+    }
 }

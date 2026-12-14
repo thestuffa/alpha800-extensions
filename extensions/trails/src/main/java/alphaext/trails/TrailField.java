@@ -11,45 +11,42 @@ import android.widget.RemoteViews;
 import com.xcadey.sdk.RiderProfile;
 
 import alphaext.common.FieldCanvas;
+import alphaext.common.FieldTheme;
 import alphaext.common.Units;
 
 /** The Trail field: a difficulty badge, the trail's name and a line on difficulty, direction and access. */
 final class TrailField {
-    private static final int TEXT = 0xFF202020;
-    private static final int MUTED = 0xFF6B6B6B;
-    private static final int WARNING = 0xFFD32F2F;
-
     private TrailField() {}
 
     /** A field for a match, or for a message when there is none (loading, no data, no location). */
     static RemoteViews views(Context context, Matcher.Match match, String message, RiderProfile profile, int width,
-            int height) {
-        return FieldCanvas.fitted(pixels -> views(context, match, message, profile, width, height, pixels));
+            int height, FieldTheme theme) {
+        return FieldCanvas.fitted(pixels -> views(context, match, message, profile, width, height, theme, pixels));
     }
 
     private static RemoteViews views(Context context, Matcher.Match match, String message, RiderProfile profile,
-            int width, int height, int pixels) {
+            int width, int height, FieldTheme theme, int pixels) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.trail_field);
         int side = Math.max(16, Math.min(height - 6, width / 4));
         int column = Math.max(side, height - 4);
         FieldCanvas badge = FieldCanvas.of(side, column, pixels);
         badge.canvas.translate(0, (column - side) / 2f);
-        drawBadge(badge.canvas, side, match != null && match.onTrail ? match.trail : null);
+        drawBadge(badge.canvas, side, match != null && match.onTrail ? match.trail : null, theme.dark);
         views.setImageViewBitmap(R.id.badge, badge.bitmap);
 
         String name, detail;
-        int detailColor = MUTED;
+        int detailColor = theme.muted;
         if (match != null && match.onTrail) {
             Trail trail = match.trail;
             name = trail.displayName();
             StringBuilder d = new StringBuilder(trail.difficulty());
             if (trail.noBikes) {
                 d.insert(0, "No bikes · ");
-                detailColor = WARNING;
+                detailColor = theme.warning;
             }
             if (match.wrongWay()) {
                 d.insert(0, "WRONG WAY · ");
-                detailColor = WARNING;
+                detailColor = theme.warning;
             } else if (match.oneWayAlong()) {
                 d.append(" · one-way");
             } else if (trail.oneway != 0) {
@@ -79,16 +76,17 @@ final class TrailField {
         views.setTextViewText(R.id.name, name);
         views.setTextViewText(R.id.detail, detail);
         // Always set both colors: the host reapplies results onto views that may show an earlier warning.
-        views.setTextColor(R.id.name, TEXT);
+        views.setTextColor(R.id.name, theme.text);
         views.setTextColor(R.id.detail, detailColor);
         return views;
     }
 
     /**
      * mtb:scale shows as a colored rounded square with "S2"; IMBA-only trails as the IMBA shape (green circle, blue
-     * square, black diamond, double black diamond); off trail as an empty outline.
+     * square, black diamond, double black diamond); off trail as an empty outline. On a dark background, black
+     * badges get a light outline.
      */
-    static void drawBadge(Canvas canvas, int side, Trail trail) {
+    static void drawBadge(Canvas canvas, int side, Trail trail, boolean dark) {
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         float pad = side * 0.06f;
         RectF box = new RectF(pad, pad, side - pad, side - pad);
@@ -101,11 +99,20 @@ final class TrailField {
             return;
         }
         fill.setColor(trail.color());
+        Paint outline = null;
+        if (dark && trail.color() == Trail.BLACK) {
+            outline = new Paint(Paint.ANTI_ALIAS_FLAG);
+            outline.setStyle(Paint.Style.STROKE);
+            outline.setStrokeWidth(Math.max(2, side * 0.05f));
+            outline.setColor(0xFFE0E0E0);
+        }
         if (trail.scale < 0 && trail.imba >= 0 && !trail.noBikes) {
             drawImba(canvas, side, trail.imba, fill);
+            if (outline != null) drawImba(canvas, side, trail.imba, outline);
             return;
         }
         canvas.drawRoundRect(box, radius, radius, fill);
+        if (outline != null) canvas.drawRoundRect(box, radius, radius, outline);
         Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
         label.setColor(0xFFFFFFFF);
         label.setFakeBoldText(true);

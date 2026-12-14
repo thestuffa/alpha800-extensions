@@ -17,8 +17,8 @@ jobs:
       - name: Get the XCADEY SDK
         run: ./scripts/get-sdk.sh
       - name: Test and build
-        run: ./gradlew --no-daemon :headwind:testDebugUnitTest :trails:testDebugUnitTest :headwind:assembleDebug :trails:assembleDebug
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: debug-apks
-          path: "*/build/outputs/apk/debug/*.apk"
+          path: "extensions/*/build/outputs/apk/debug/*.apk"

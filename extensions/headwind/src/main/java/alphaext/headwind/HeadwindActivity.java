@@ -14,6 +14,7 @@ import com.xcadey.sdk.RidingLocation;
 
 import java.util.Locale;
 
+import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
 import alphaext.common.PreviewSlot;
 import alphaext.common.StatusText;
@@ -54,6 +55,7 @@ public final class HeadwindActivity extends Activity implements HostLink.Observe
         status.setTextIsSelectable(true);
         status.setPadding(0, pad, 0, 0);
         column.addView(status);
+        column.addView(FieldTheme.chooser(this, this::render));
         TextView label = new TextView(this);
         label.setText("Preview heading (the arrow uses the last weather)");
         label.setPadding(0, pad, 0, 0);
@@ -128,9 +130,13 @@ public final class HeadwindActivity extends Activity implements HostLink.Observe
         status.setText(s);
         if (weather != null) {
             double preview = headingSlider.getProgress();
-            wide.show(HeadwindExtension.arrowViews(this, weather, preview, link.profile(), wide.width, wide.height));
+            FieldTheme theme = FieldTheme.current(this, null, null);
+            wide.setDark(theme.dark);
+            small.setDark(theme.dark);
+            wide.show(HeadwindExtension.arrowViews(this, weather, preview, link.profile(), wide.width, wide.height,
+                    theme));
             small.show(HeadwindExtension.arrowViews(this, weather, preview, link.profile(), small.width,
-                    small.height));
+                    small.height, theme));
         }
     }
 }
