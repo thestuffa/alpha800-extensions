@@ -51,13 +51,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     /** The trail drawn wide, or 0. */
     private long mapRidingId;
     private final TrailAnnouncer announcer = new TrailAnnouncer();
-    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable resend = () -> {
-        published.clear();
-        refreshMap(true);
-    };
     private RideState lastRideState;
-    /** The last "Riding on" alert and the host's answer, for the settings screen. */
+    /** The last trail alert and the host's answer, for the settings screen. */
     static volatile String lastAlert = "none yet";
     private double mapLat = Double.NaN, mapLon = Double.NaN;
     /** Black trails are drawn light on the night map. */
@@ -143,16 +138,14 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         updateMessage();
     }
 
-    /** Shows "Riding on …" for a few seconds when the rider settles on a named trail (setting "announce"). */
+    /** Shows `Trail: "name"` for a few seconds when the rider settles on a named trail (setting "announce"). */
     private void announce(Trail riding) {
         HostLink link = this.link;
         if (link == null || !link.riding()) return;
         Trail trail = announcer.update(android.os.SystemClock.elapsedRealtime(), riding);
         if (trail == null || !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("announce", true)) return;
-        // The alert's title has room for two short lines: the name goes there, whole.
-        String title = trail.name;
-        String detail = "Riding on · " + trail.difficulty() + (trail.oneway != 0 ? " · one-way" : "");
-        link.system().showRideAlert("trail", title, detail, ALERT_MS, result -> lastAlert = title + ": " + result.status());
+        String title = "Trail: \"" + trail.name + "\"";
+        link.system().showRideAlert("trail", title, null, ALERT_MS, result -> lastAlert = title + ": " + result.status());
     }
 
     static final String PREFS = "trails";
@@ -204,16 +197,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         published.clear();
         mapDirty = true;
         refreshMap(true);
-        // Lines sent while the ride's map page is still being built are sometimes not drawn until the page is
-        // rebuilt: send them all again a little later.
-        main.removeCallbacks(resend);
-        main.postDelayed(resend, 5_000);
-        main.postDelayed(resend, 15_000);
         return () -> {
-            if (map == emitter) {
-                map = null;
-                main.removeCallbacks(resend);
-            }
+            if (map == emitter) map = null;
         };
     }
 

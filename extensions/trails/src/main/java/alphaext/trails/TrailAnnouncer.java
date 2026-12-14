@@ -1,7 +1,7 @@
 package alphaext.trails;
 
 /**
- * Decides when to show "Riding on …": once the rider has stayed on a named trail for a few seconds, and again only
+ * Decides when to show the trail alert: once the rider has stayed on a named trail for a few seconds, and again only
  * after riding a different named trail or being away from it for a while. GPS wobble onto a neighbouring trail for
  * a moment is ignored.
  */

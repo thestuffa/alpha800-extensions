@@ -82,7 +82,7 @@ public final class TrailsActivity extends Activity
         clear.setOnClickListener(v -> store.clearCache());
         column.addView(clear);
         android.widget.CheckBox announce = new android.widget.CheckBox(this);
-        announce.setText("Show \"Riding on …\" for a few seconds when you ride onto a named trail (allow alerts, "
+        announce.setText("Show \"Trail: <name>\" for a few seconds when you ride onto a named trail (allow alerts, "
                 + "sounds and notifications). The trail you're on is drawn wider on the map.");
         announce.setChecked(getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE).getBoolean("announce", true));
         announce.setOnCheckedChangeListener((v, on) ->

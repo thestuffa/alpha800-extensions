@@ -17,13 +17,13 @@ on the ride map. It can also import your own trail files (Garmin `.img`). APK: `
 - **Map layer:** graded trails within 1.5 km of you, coloured by difficulty: S0 green, S1 blue, S2 red, S3 black
   (light grey on the night map), S4–S6 purple. IMBA ratings: green, blue, black. Up to 120 lines at a time. The
   trail you're riding is drawn wider (in grey if it has no grade).
-- **"Riding on" alert:** after about 4 s on a named trail, a short alert with its name and grade. It shows again
+- **Trail alert:** after about 4 s on a named trail, a short alert: `Trail: "name"`. It shows again
   only for a different trail, or the same one after 2 minutes away. Turn it off on the extension's screen.
 
 ## Permissions
 
 In **Extensions → Ride extensions → MTB Trails**, allow *rider profile*, *ride location*, *ride navigation, routes
-and map zoom*, *map controls and overlays* and *network requests*. For the "Riding on" alert, also allow *alerts,
+and map zoom*, *map controls and overlays* and *network requests*. For the trail alert, also allow *alerts,
 sounds and notifications* (at the end of the list).
 
 ## Trail data
@@ -79,8 +79,8 @@ requests the URL through the bike computer and shows the result.
 - The bike computer gives up on an HTTP request after about 10 s without an answer (the SDK documentation says
   30 s). That's why MTB Trails uses pre-built tiles instead of querying OpenStreetMap's Overpass servers.
 - The host silently drops a batch of map lines if any line id has characters outside letters, digits and `_`.
-- Lines sent while the ride's map page is still being built are sometimes not drawn until the page is rebuilt, so
-  MTB Trails sends them all again 5 s and 15 s after the map starts.
+- Sometimes the first map view after starting a ride doesn't draw extension lines at all, though the bike computer
+  has them: swipe to another ride page and back, and they appear. Sending the lines again or zooming doesn't help.
 
 ## Credits
 
