@@ -12,8 +12,6 @@ Each extension is its own app, so install only the ones you want.
 | [**Headwind**](extensions/headwind) | Where the wind blows relative to your direction of travel, plus wind speed, gusts and air temperature. |
 
 <img src="extensions/trails/docs/map.png" width="200" alt="MTB Trails on the ride map">
-<img src="extensions/trails/docs/ride-page-night.png" width="200" alt="Trail and Headwind fields on a ride page at night">
-<img src="extensions/headwind/docs/ride-page.png" width="200" alt="Headwind on a ride page">
 
 ## Install
 
