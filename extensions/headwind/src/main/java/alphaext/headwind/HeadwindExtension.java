@@ -143,12 +143,15 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
                 });
     }
 
+    /** The weather the field pickers and the previews screen show without a forecast. */
+    static Weather.Snapshot previewWeather() {
+        return new Weather.Snapshot(4.5, 30, 8.1, 18, 0, 0, System.currentTimeMillis());
+    }
+
     @Override
     protected FieldValue evaluateField(String fieldId, RideMetrics metrics, FieldViewConfig config) {
         boolean preview = config.isPreview();
-        Weather.Snapshot weather = preview
-                ? new Weather.Snapshot(4.5, 30, 8.1, 18, 0, 0, System.currentTimeMillis())
-                : Weather.current();
+        Weather.Snapshot weather = preview ? previewWeather() : Weather.current();
         Double heading = preview ? Double.valueOf(0) : Heading.degrees();
         RiderProfile profile = link == null ? null : link.profile();
         switch (fieldId) {

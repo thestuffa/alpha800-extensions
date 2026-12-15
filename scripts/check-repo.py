@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Checks that every extension is wired up the way the XCADEY app and the installer expect.
+
+Run from anywhere: python3 scripts/check-repo.py. Exits 1 and lists the problems if there are any.
+"""
+import json
+import pathlib
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+BIND = "com.xcadey.bike_computer.permission.BIND_XCADEY_EXTENSION"
+problems = []
+
+
+def problem(where, text):
+    problems.append(f"{where}: {text}")
+
+
+def gradle_value(text, name):
+    m = re.search(name + r'\s*=\s*"([^"]+)"', text) or re.search(name + r'\.set\("([^"]+)"\)', text)
+    return m.group(1) if m else None
+
+
+def check_manifest(name, path):
+    where = f"extensions/{name}/src/main/AndroidManifest.xml"
+    try:
+        app = ET.parse(path).getroot().find("application")
+    except (ET.ParseError, OSError) as e:
+        return problem(where, f"unreadable: {e}")
+    launcher = False
+    for activity in app.findall("activity"):
+        for f in activity.findall("intent-filter"):
+            actions = {a.get(ANDROID + "name") for a in f.findall("action")}
+            categories = {c.get(ANDROID + "name") for c in f.findall("category")}
+            if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
+                launcher = True
+                if activity.get(ANDROID + "exported") != "true":
+                    problem(where, "the launcher activity must be exported")
+    if not launcher:
+        problem(where, "no launcher activity: riders open the settings screen from it")
+    services = [s for s in app.findall("service")
+                if any(a.get(ANDROID + "name") == "com.xcadey.sdk.action.EXTENSION"
+                       for f in s.findall("intent-filter") for a in f.findall("action"))]
+    if len(services) != 1:
+        return problem(where, f"needs exactly one service with action com.xcadey.sdk.action.EXTENSION, "
+                              f"found {len(services)}")
+    service = services[0]
+    if service.get(ANDROID + "permission") != BIND:
+        problem(where, f"the extension service must be protected by {BIND}")
+    if service.get(ANDROID + "exported") != "true":
+        problem(where, "the extension service must be exported")
+    info = [m for m in service.findall("meta-data") if m.get(ANDROID + "name") == "com.xcadey.sdk.EXTENSION_INFO"]
+    if not info or info[0].get(ANDROID + "resource") != "@xml/extension_info":
+        problem(where, "the extension service needs meta-data com.xcadey.sdk.EXTENSION_INFO = @xml/extension_info")
+
+
+def check_info(name, path):
+    where = f"extensions/{name}/src/main/res/xml/extension_info.xml"
+    try:
+        root = ET.parse(path).getroot()
+    except (ET.ParseError, OSError) as e:
+        return problem(where, f"unreadable: {e}")
+    if root.tag != "xcadey-extension":
+        problem(where, f"the root element must be xcadey-extension, not {root.tag}")
+    if not root.get("id"):
+        problem(where, "xcadey-extension needs an id")
+    ids = set()
+    for field in root.iter("data-field"):
+        fid = field.get("id")
+        if not fid:
+            problem(where, "a data-field has no id")
+        elif fid in ids:
+            problem(where, f"data-field id {fid} is used twice")
+        ids.add(fid)
+        for attr in ("label", "description"):
+            if not field.get(attr):
+                problem(where, f"data-field {fid} needs a {attr}")
+
+
+def main():
+    catalog_path = ROOT / "installer" / "extensions.json"
+    catalog = json.loads(catalog_path.read_text())["extensions"]
+    listed = {e.get("apk"): e for e in catalog}
+    readme = (ROOT / "README.md").read_text()
+    modules = sorted(d for d in (ROOT / "extensions").iterdir() if (d / "build.gradle.kts").exists())
+    if not modules:
+        problem("extensions/", "no extension modules found")
+
+    for d in modules:
+        name = d.name
+        gradle = (d / "build.gradle.kts").read_text()
+        app_id = gradle_value(gradle, "applicationId")
+        archive = gradle_value(gradle, "archivesName")
+        where = f"extensions/{name}/build.gradle.kts"
+        if not app_id:
+            problem(where, "no applicationId")
+        if archive != f"alpha800-{name}":
+            problem(where, f'archivesName must be "alpha800-{name}" (the installer and CI look for that APK)')
+        if not re.search(r'implementation\(project\(":common"\)\)', gradle):
+            problem(where, 'should depend on project(":common") for the host connection and screens')
+
+        check_manifest(name, d / "src" / "main" / "AndroidManifest.xml")
+        check_info(name, d / "src" / "main" / "res" / "xml" / "extension_info.xml")
+
+        ext_readme = d / "README.md"
+        if not ext_readme.exists():
+            problem(f"extensions/{name}", "no README.md")
+        elif not re.search(r"^## Permissions\b", ext_readme.read_text(), re.M):
+            problem(f"extensions/{name}/README.md", 'needs a "## Permissions" section listing the XCADEY switches')
+        if f"](extensions/{name})" not in readme:
+            problem("README.md", f"the extension table has no row linking extensions/{name}")
+        if not (d / "src" / "test").exists():
+            problem(f"extensions/{name}", "no unit tests in src/test")
+
+        entry = listed.pop(f"apk/alpha800-{name}.apk", None)
+        if entry is None:
+            problem("installer/extensions.json", f'no entry with "apk": "apk/alpha800-{name}.apk"')
+        else:
+            if entry.get("package") != app_id:
+                problem("installer/extensions.json", f"{name}: package {entry.get('package')} isn't {app_id}")
+            for key in ("name", "description"):
+                if not entry.get(key):
+                    problem("installer/extensions.json", f"{name}: needs a {key}")
+
+    for apk in listed:
+        problem("installer/extensions.json", f"{apk} has no extension module")
+
+    for secret in ROOT.rglob("*"):
+        if secret.suffix in (".jks", ".keystore") and ".gradle" not in secret.parts and "build" not in secret.parts:
+            problem(str(secret.relative_to(ROOT)), "signing keys must never be in the repository")
+
+    if problems:
+        print("Repository check failed:")
+        for p in problems:
+            print("  - " + p)
+        return 1
+    print(f"Repository check passed: {len(modules)} extensions.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
