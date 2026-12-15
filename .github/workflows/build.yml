@@ -22,3 +22,31 @@ jobs:
         with:
           name: debug-apks
           path: "extensions/*/build/outputs/apk/debug/*.apk"
+
+  # Publishes the installer page and the APKs, signed with the release key, to GitHub Pages.
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-apks
+          path: built
+      - name: Sign the APKs and assemble the site
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./scripts/build-site.sh built site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

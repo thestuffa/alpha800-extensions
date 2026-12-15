@@ -16,13 +16,21 @@ Each extension is its own app, so install only the ones you want.
 
 ## Install
 
-1. Get the APKs: download `debug-apks` from the latest run of the **Build** workflow (signed in to GitHub), or
-   build them (below).
-2. Install each one with `adb install -r <apk>`.
-3. On the ALPHA 800, open **Extensions → Ride extensions**, open the extension, tap **Enable extension** and
+1. Open the [**installer**](https://thestuffa.github.io/alpha800-extensions/) in Chrome or Edge on a computer
+   and connect the ALPHA 800 with its USB cable.
+2. Click **Connect bike computer**, pick it in the list, and tap **Allow** on the bike computer if it asks.
+3. Tick the extensions you want and click **Install**. Run it again any time to update them.
+4. On the ALPHA 800, open **Extensions → Ride extensions**, open the extension, tap **Enable extension** and
    allow the permissions its README lists.
-4. Add its fields in **Activity modes → Data pages → Extension fields**. Graphical fields work best in a
+5. Add its fields in **Activity modes → Data pages → Extension fields**. Graphical fields work best in a
    full-width slot.
+
+If **Connect** finds nothing, close other Android tools on the computer (`adb kill-server`). The installer can
+also install another project's extensions (**Another source…**) or APK files you already have.
+
+Without the installer: download `debug-apks` from the latest run of the **Build** workflow, or build them
+(below), and install each one with `adb install -r <apk>`. These are signed with a different key than the
+installer's, so switching between the two means uninstalling the extension first.
 
 Installing an update that adds fields makes the XCADEY app disable the extension and clear its permissions:
 enable it and allow them again.
@@ -70,3 +78,18 @@ extension's README.
 
 - Built with XCADEY's extension SDK. This project isn't affiliated with XCADEY.
 - Each extension's README credits its data sources.
+
+## Publishing your own extensions to the installer
+
+The installer reads an `extensions.json` from a GitHub Pages site (or any site that allows cross-origin
+downloads), with the APKs beside it:
+
+```json
+{ "extensions": [
+  { "name": "My extension", "description": "What it adds.", "package": "com.example.ext", "apk": "apk/my-extension.apk" }
+] }
+```
+
+Riders add it with **Another source…** and your repository's `owner/name`. This repository's site is built by
+`scripts/build-site.sh` in the **Build** workflow.
+

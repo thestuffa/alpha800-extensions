@@ -1,0 +1,14 @@
+{
+  "extensions": [
+    { "name": "MTB Trails", "package": "alphaext.trails", "apk": "apk/alpha800-trails.apk",
+      "description": "The trail you're on, the next junction, and graded trails on the map." },
+    { "name": "MTB Dynamics", "package": "alphaext.dynamics", "apk": "apk/alpha800-dynamics.apk",
+      "description": "Jumps, airtime, Grit and Flow." },
+    { "name": "Next Descent", "package": "alphaext.descent", "apk": "apk/alpha800-descent.apk",
+      "description": "The next downhill on your course." },
+    { "name": "Headwind", "package": "alphaext.headwind", "apk": "apk/alpha800-headwind.apk",
+      "description": "Wind relative to your direction, and rain alerts." },
+    { "name": "Service Tracker", "package": "alphaext.service", "apk": "apk/alpha800-service.apk",
+      "description": "Ride hours per bike and service reminders." }
+  ]
+}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALPHA 800 extension installer</title>
+<style>
+  :root { color-scheme: light dark; --accent: #00897b; --muted: #757575; --warn: #c62828; --line: #ddd; }
+  body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 640px; margin: 40px auto;
+    padding: 0 20px; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0; }
+  .sub, .muted { color: var(--muted); }
+  .sub { margin: 4px 0 28px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: 28px 0 8px; }
+  button { font: inherit; padding: 10px 18px; border: 0; border-radius: 8px; background: var(--accent);
+    color: #fff; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.plain { background: none; color: var(--accent); padding: 4px 0; }
+  select { font: inherit; padding: 6px; border-radius: 6px; }
+  .status { margin-top: 10px; }
+  .warn { color: var(--warn); }
+  .row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row input { margin-top: 5px; width: 18px; height: 18px; accent-color: var(--accent); }
+  .row .name { font-weight: 500; }
+  .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px;
+    margin-left: 6px; }
+  .progress { font-size: 14px; color: var(--muted); }
+  .foot { margin-top: 40px; font-size: 13px; color: var(--muted); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>ALPHA 800 extensions</h1>
+<p class="sub">Install ride extensions on your XCADEY ALPHA 800 over USB.</p>
+
+<p id="unsupported" class="warn" hidden>Open this page in Chrome or Edge on a computer: this browser can't reach
+  USB devices.</p>
+
+<main id="app">
+  <h2>1 · Connect</h2>
+  <button id="connect">Connect bike computer</button>
+  <div id="device" class="status"></div>
+
+  <h2>2 · Choose</h2>
+  <select id="source"></select>
+  <div id="list" class="status"></div>
+
+  <h2>3 · Install</h2>
+  <button id="install" disabled>Install</button>
+  <div id="result" class="status"></div>
+</main>
+
+<p class="foot">Connect the bike computer with its USB cable and turn it on. The first time, tap <b>Allow</b> on
+  its screen. Only install extensions from people you trust: they run on your bike computer.</p>
+
+<input id="file" type="file" accept=".apk" multiple hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
