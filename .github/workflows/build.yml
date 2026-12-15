@@ -2,8 +2,17 @@ name: Build
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the run in progress.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -14,21 +23,65 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
+      - name: Check the extensions are wired up
+        run: python3 scripts/check-repo.py
       - name: Get the XCADEY SDK
         run: ./scripts/get-sdk.sh
       - name: Test and build
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
+      - uses: actions/upload-artifact@v4
         with:
           name: debug-apks
           path: "extensions/*/build/outputs/apk/debug/*.apk"
 
+  # Opens every extension's settings and previews screens on an Android 11 emulator, the ALPHA 800's
+  # Android version, at its screen size.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-apks
+          path: built
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb shell wm size 480x800
+            adb shell wm density 240
+            ./scripts/smoke-test.sh built smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: smoke/
+
   # Publishes the installer page and the APKs, signed with the release key, to GitHub Pages.
   pages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:

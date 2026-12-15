@@ -49,25 +49,13 @@ Needs JDK 17 and the Android SDK.
 ./gradlew :trails:assembleDebug           # one extension
 ```
 
-APKs end up in `extensions/<name>/build/outputs/apk/debug/`. The **Build** workflow runs the same on every push.
+APKs end up in `extensions/<name>/build/outputs/apk/debug/`.
 
-## Layout
+## Contributing
 
-```
-common/              shared code: host connection, field drawing, units, previews, field colours
-extensions/<name>/   one extension per folder: its app module, README.md and docs/ screenshots
-scripts/get-sdk.sh   fetches the SDK from XCADEY's release (it isn't redistributed here)
-```
-
-### Adding an extension
-
-1. Copy an existing folder in `extensions/` to `extensions/<name>`. Gradle picks up any folder there that has
-   a `build.gradle.kts`, as the module `:<name>`.
-2. Change `namespace`, `applicationId` and `archivesName` in its `build.gradle.kts`, the package of its Java
-   sources, and the `id` and fields in `src/main/res/xml/extension_info.xml`.
-3. Write its `README.md` (what it adds, permissions, how it works) and add a row to the table above.
-
-Before writing one, check that the XCADEY app doesn't already do it natively.
+Pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Coding agents read [AGENTS.md](AGENTS.md),
+which has the layout, the rules and how to add an extension. Every pull request runs the unit tests,
+`scripts/check-repo.py` and a smoke test on an Android 11 emulator.
 
 ## Licence
 
