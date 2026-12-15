@@ -9,6 +9,10 @@
     { "name": "Headwind", "package": "alphaext.headwind", "apk": "apk/alpha800-headwind.apk",
       "description": "Wind relative to your direction, and rain alerts." },
     { "name": "Service Tracker", "package": "alphaext.service", "apk": "apk/alpha800-service.apk",
-      "description": "Ride hours per bike and service reminders." }
+      "description": "Ride hours per bike and service reminders." },
+    { "name": "E-bike Range", "package": "alphaext.range", "apk": "apk/alpha800-range.apk",
+      "description": "E-bike battery at the end of your course, and the range left." },
+    { "name": "Climbs Ahead", "package": "alphaext.climbs", "apk": "apk/alpha800-climbs.apk",
+      "description": "The next climb on the road ahead, also without a course." }
   ]
 }
