@@ -1,0 +1,6 @@
+<xcadey-extension id="climbs-ahead">
+    <data-field id="next-climb" graphical="true" label="Next climb"
+        description="The next climb on the road ahead, also without a course: gain, length, grade and how far until it starts"
+        icon="@android:drawable/ic_menu_compass"
+        inputs="distanceMeters" />
+</xcadey-extension>

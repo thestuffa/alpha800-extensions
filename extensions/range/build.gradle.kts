@@ -1,0 +1,29 @@
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "alphaext.range"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "alphaext.range"
+        minSdk = 27
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+    testOptions { unitTests.isReturnDefaultValues = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+base { archivesName.set("alpha800-range") }
+
+dependencies {
+    implementation(project(":common"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+}

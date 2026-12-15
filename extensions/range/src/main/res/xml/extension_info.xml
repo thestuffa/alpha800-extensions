@@ -1,0 +1,14 @@
+<xcadey-extension id="ebike-range" fitFile="true">
+    <data-field id="battery-at-finish" label="Battery at finish" graphical="true"
+        description="E-bike battery left when you reach the end of your course, at the way you ride"
+        icon="@android:drawable/ic_lock_idle_charging"
+        inputs="eBikeBatteryPercent,distanceMeters,ascentMeters" />
+    <data-field id="battery-range" label="Battery range" graphical="true"
+        description="How far and how much climbing the e-bike battery has left, at the way you ride"
+        icon="@android:drawable/ic_lock_idle_charging"
+        inputs="eBikeBatteryPercent,distanceMeters,ascentMeters" />
+    <data-field id="battery-use" label="Battery use" graphical="true"
+        description="E-bike battery used per km and per 100 m of climbing on this ride"
+        icon="@android:drawable/ic_lock_idle_charging"
+        inputs="eBikeBatteryPercent,eBikeCapacityWh,distanceMeters,ascentMeters" />
+</xcadey-extension>

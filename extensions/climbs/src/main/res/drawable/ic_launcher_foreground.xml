@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A road climbing a hill. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,74l20,-26l10,10l8,-12l14,28z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFD54F"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M32,70l14,-15l9,8l9,-11" />
+</vector>
