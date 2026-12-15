@@ -23,7 +23,6 @@ public final class HeadwindActivity extends Activity implements HostLink.Observe
     private boolean previews;
     private Ui ui;
     private TextView notice;
-    private TextView now;
     private SeekBar headingSlider;
     private PreviewSlot wide;
     private PreviewSlot small;
@@ -38,8 +37,6 @@ public final class HeadwindActivity extends Activity implements HostLink.Observe
         Weather.restore(this);
         if (previews) {
             ui.title("Field previews", null);
-            now = ui.text("", 0xFF757575);
-            ui.column.addView(now);
             ui.section("Heading");
             headingSlider = new SeekBar(this);
             headingSlider.setMax(359);
@@ -139,25 +136,23 @@ public final class HeadwindActivity extends Activity implements HostLink.Observe
             Ui.show(notice, ui.missing(link, needed(), this::render));
             return;
         }
-        Weather.Snapshot weather = Weather.current();
+        Weather.Snapshot forecast = Weather.current();
         Rain rain = Weather.rain();
         long time = System.currentTimeMillis();
         // An expired forecast shows as the sample, like no forecast at all.
         if (rain != null && rain.outlook(time).kind == Rain.Kind.NONE) rain = null;
-        Ui.show(now, weather == null ? "The wind fields show after the first weather update." : null);
+        Weather.Snapshot weather = forecast != null ? forecast : HeadwindExtension.previewWeather();
         FieldTheme theme = FieldTheme.current(this, null, null);
         rainSlot.setDark(theme.dark);
         rainSlot.show(HeadwindExtension.rainViews(this, rain != null ? rain : HeadwindExtension.previewRain(time), time,
-                rain != null && weather != null ? weather.fetchedAtMillis : time, rainSlot.width, rainSlot.height,
+                rain != null && forecast != null ? forecast.fetchedAtMillis : time, rainSlot.width, rainSlot.height,
                 theme));
-        if (weather != null) {
-            double preview = headingSlider.getProgress();
-            wide.setDark(theme.dark);
-            small.setDark(theme.dark);
-            wide.show(HeadwindExtension.arrowViews(this, weather, preview, link.profile(), wide.width, wide.height,
-                    theme));
-            small.show(HeadwindExtension.arrowViews(this, weather, preview, link.profile(), small.width,
-                    small.height, theme));
-        }
+        double preview = headingSlider.getProgress();
+        wide.setDark(theme.dark);
+        small.setDark(theme.dark);
+        wide.show(HeadwindExtension.arrowViews(this, weather, preview, link.profile(), wide.width, wide.height,
+                theme));
+        small.show(HeadwindExtension.arrowViews(this, weather, preview, link.profile(), small.width, small.height,
+                theme));
     }
 }
