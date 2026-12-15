@@ -6,7 +6,7 @@ Each extension is its own app, so install only the ones you want.
 
 | Extension | What it adds |
 | --- | --- |
-| [**MTB Trails**](extensions/trails) | The OpenStreetMap trail you're riding with its MTB difficulty and one-way warnings, the next junction and where each way goes, and graded trails on the ride map. Can import your own trail files (Garmin `.img`). |
+| [**MTB Trails**](extensions/trails) | The trail you're riding with its MTB difficulty and one-way warnings, the next junction and where each way goes, and graded trails on the ride map. Trails from your own trail files (Garmin `.img`), OpenStreetMap, or both. |
 | [**MTB Dynamics**](extensions/dynamics) | Jumps and airtime, Grit (how rough and steep) and Flow (braking on descents), from the built-in accelerometer. |
 | [**Next Descent**](extensions/descent) | The next downhill on your course: drop, length, steepest grade and tight turns. |
 | [**Headwind**](extensions/headwind) | Where the wind blows relative to your direction of travel, plus wind speed, gusts, air temperature, and a rain forecast with an alert before it rains. |
