@@ -3,8 +3,6 @@ package alphaext.common;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import java.util.TimeZone;
@@ -118,29 +116,36 @@ public final class FieldTheme {
     }
 
     /** The settings-screen control for the mode; onChange runs after the rider picks one. */
+    /** One row: "Field colours" and a dropdown with Auto (sunrise/sunset), Light and Dark. */
     public static LinearLayout chooser(Context context, Runnable onChange) {
-        LinearLayout box = new LinearLayout(context);
-        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView label = new TextView(context);
-        label.setText("\nField colours (match the XCADEY app's theme setting)");
-        box.addView(label);
-        RadioGroup group = new RadioGroup(context);
-        String[] names = {"Auto (sunrise/sunset)", "Light", "Dark"};
+        label.setText("Field colours");
+        label.setTextSize(16);
+        label.setTextColor(0xFF212121);
+        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        android.widget.Spinner spinner = new android.widget.Spinner(context);
+        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(context,
+                android.R.layout.simple_spinner_item, new String[] {"Auto", "Light", "Dark"});
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
         Mode[] modes = Mode.values();
-        Mode current = mode(context);
-        for (int i = 0; i < modes.length; i++) {
-            RadioButton button = new RadioButton(context);
-            button.setId(1000 + i);
-            button.setText(names[i]);
-            group.addView(button);
-            if (modes[i] == current) button.setChecked(true);
-        }
-        group.setOnCheckedChangeListener((g, id) -> {
-            setMode(context, modes[id - 1000]);
-            onChange.run();
+        spinner.setSelection(mode(context).ordinal());
+        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position,
+                    long id) {
+                if (modes[position] == mode(context)) return;
+                setMode(context, modes[position]);
+                onChange.run();
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
-        box.addView(group);
-        return box;
+        row.addView(spinner);
+        return row;
     }
 
     private static double normalize(double degrees) {

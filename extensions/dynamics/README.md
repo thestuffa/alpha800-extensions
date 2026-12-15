@@ -5,7 +5,7 @@ Jumps, airtime, Grit and Flow from the bike computer's own accelerometer. No sen
 
 <img src="docs/jump-alert.png" width="240" alt="Ride page with the jump alert: 0.55 s, 3.3 m long, 0.4 m high, landed 2.4 g">
 <img src="docs/data-page-editor.png" width="240" alt="The MTB Dynamics field in the data page editor">
-<img src="docs/settings.png" width="240" alt="MTB Dynamics screen: field colours and this ride's numbers">
+<img src="docs/settings.png" width="240" alt="MTB Dynamics field preview">
 
 The jump in these screenshots is simulated (a debug-build button that plays a recorded-like jump through the
 detector). Detection hasn't been tuned on real jumps yet: see [Status](#status).
@@ -20,6 +20,12 @@ detector). Detection hasn't been tuned on real jumps yet: see [Status](#status).
 - Numeric fields: **Jumps**, **Last airtime**, **Max airtime**, **Last jump distance**, **Grit**, **Flow**.
 - **Jump alert** after each landing: airtime, distance, height and landing force. Optional beep. Both can be
   turned off on the extension's screen.
+- **How they're measured:**
+  - *Airtime* is the time the bike reads under 0.5 g between take-off and a landing of at least 1.6 g, from
+    0.2 to 2.5 s, above 9 km/h.
+  - *Grit* is how rough and steep the riding was: 10 points per g of vibration plus a quarter point per percent
+    of gradient above 2%.
+  - *Flow* is braking on descents beyond what coasting slows you, times 10. Lower is smoother.
 - **FIT file:** the ride's jumps, max and total airtime, Grit and Flow go into the session summary as developer
   fields, and each jump is a marked event with its airtime, distance and landing force.
 

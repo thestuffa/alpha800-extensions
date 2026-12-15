@@ -25,7 +25,8 @@ import alphaext.common.FieldCanvas;
 import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
 
-public final class TrailsExtension extends XcadeyExtension implements HostLink.Observer, TrailStore.Listener {
+public final class TrailsExtension extends XcadeyExtension
+        implements HostLink.Observer, TrailStore.Listener, TrailLayer.Listener {
     static final EnumSet<ConfigurationListener.Scope> SCOPES = EnumSet.of(ConfigurationListener.Scope.RIDING_LOCATION,
             ConfigurationListener.Scope.RIDE_ROUTE, ConfigurationListener.Scope.RIDER_PROFILE);
     /** Map lines are drawn for graded trails this close to the rider. */
@@ -40,6 +41,7 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
 
     private volatile HostLink link;
     private TrailStore store;
+    private TrailLayer layer;
     private RidingLocation lastLocation;
     /** Where the rider is (or the build's test position); null until the first location. */
     private MapCoordinate here;
@@ -81,7 +83,9 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     public void onCreate() {
         super.onCreate();
         store = TrailStore.get(this);
+        layer = TrailLayer.get(this);
         store.addListener(this);
+        layer.addListener(this);
         link = HostLink.acquire(this, SCOPES, false, this);
         store.attach(link);
     }
@@ -89,6 +93,7 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     @Override
     public void onDestroy() {
         store.removeListener(this);
+        layer.removeListener(this);
         link.release(this);
         super.onDestroy();
     }
@@ -102,6 +107,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         RideState state = link.rideState();
         if (state != lastRideState && state == RideState.IDLE) announcer.reset();
         lastRideState = state;
+        // Rebuilding the map layer takes a while: only between rides. The first call comes before onCreate.
+        if (layer != null && link.ready() && link.rideStateKnown() && !link.riding()) layer.refresh(link);
         RidingLocation location = link.location();
         // A test build doesn't wait for the host's location, which may not come indoors.
         boolean testStart = TESTING && location == null && here == null && link.riding();
@@ -124,6 +131,14 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
     public void onTrailsChanged() {
         mapDirty = true;
         rematch();
+        refreshMap(false);
+        HostLink link = this.link;
+        if (link != null && link.ready() && link.rideStateKnown() && !link.riding()) layer.refresh(link);
+    }
+
+    @Override
+    public void onLayerChanged() {
+        mapDirty = true;
         refreshMap(false);
     }
 
@@ -219,6 +234,8 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
             message = "Allow ride location";
         } else if (here == null) {
             message = link.riding() ? "Waiting for GPS" : "Starts with the ride";
+        } else if (!store.osmOn() && !store.importedCovers(here.latitude(), here.longitude())) {
+            message = store.activePacks().isEmpty() ? "No trail source switched on" : "No trail file covers this area";
         } else if (store.outsideCoverage(here.latitude(), here.longitude())
                 && !store.importedCovers(here.latitude(), here.longitude())) {
             message = "No trail data for this area yet";
@@ -304,10 +321,13 @@ public final class TrailsExtension extends XcadeyExtension implements HostLink.O
         Map<String, String> styles = new HashMap<>();
         for (MapLines.Line line : MapLines.around(store.trailsNear(lat, lon, MAP_RADIUS_M), lat, lon,
                 MAP_RADIUS_M, MAX_MAP_LINES, riding)) {
+            boolean ridden = riding != null && line.trailId == riding.id;
+            // The installed map layer already draws it; the trail being ridden is still drawn wider on top.
+            if (!ridden && layer.covers(line.lat[0], line.lon[0])) continue;
             List<MapCoordinate> points = new ArrayList<>(line.lat.length);
             for (int i = 0; i < line.lat.length; i++) points.add(new MapCoordinate(line.lat[i], line.lon[i]));
             int color = dark && line.color == Trail.BLACK ? NIGHT_BLACK : line.color;
-            float width = riding != null && line.trailId == riding.id ? RIDING_WIDTH_DP : LINE_WIDTH_DP;
+            float width = ridden ? RIDING_WIDTH_DP : LINE_WIDTH_DP;
             wanted.put(line.id, MapOverlayChange.polyline(line.id, points, color, width));
             styles.put(line.id, color + "/" + width);
         }

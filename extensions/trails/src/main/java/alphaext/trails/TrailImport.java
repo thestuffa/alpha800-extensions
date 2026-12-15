@@ -215,6 +215,8 @@ final class TrailImport {
 
         static synchronized void forget(File dir) { CACHE.remove(dir.getPath()); }
 
+        boolean contains(Tiles.Tile tile) { return Arrays.binarySearch(keys, key(tile.row, tile.column)) >= 0; }
+
         /** The square's JSON, or null when the pack has no trails there. */
         String read(Tiles.Tile tile) throws IOException {
             int i = Arrays.binarySearch(keys, key(tile.row, tile.column));

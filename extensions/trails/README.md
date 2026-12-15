@@ -37,6 +37,20 @@ The bike computer keeps an extension running for the whole ride only while its f
 or if it writes FIT data. With *writing FIT developer data*, the alerts work on any ride page: MTB Trails writes an
 event with the trail's name and grade (`trail`, `trail_grade`) each time the trail alert shows.
 
+## Map layer
+
+On an XCADEY app with offline map overlays (SDK protocol 1.59), allow *installing offline map overlays* too.
+MTB Trails then writes the trails into Mapsforge map files on the device and installs them on the bike computer's
+map. They show at every zoom from 12, with one-way arrows and names from zoom 15, and also when browsing the map
+outside a ride. Each ticked source gets its own layer: one per trail file, and one for the downloaded OpenStreetMap
+squares that no ticked file covers (there the file wins). Unticking a source removes its layer; the others stay as
+they are. The host keeps up to 8 layers per extension. Each layer is rebuilt between rides when its trails changed; the extension's
+screen shows a note while it updates. Where a layer draws the trails, the live lines leave them out, and only
+the trail you're riding is drawn wider on top. On older XCADEY apps the trails stay live lines near you.
+
+A whole country's trail file (about 55,000 graded trails) makes a 15 MB layer. The files are written on the bike
+computer and stay there.
+
 ## Trail data
 
 - Small pre-built tiles from [trail-tiles](https://github.com/thestuffa/trail-tiles), rebuilt monthly from
@@ -44,28 +58,34 @@ event with the trail's name and grade (`trail`, `trail_grade`) each time the tra
   yet".
 - Each square is about 2 × 1.6 km and around 1 KB. Squares are kept on the device for 30 days.
 - Tiles download over Wi-Fi or the phone link. Mountain ride mode turns Wi-Fi off when a ride starts, so without
-  the phone link select your course first and tap **Download trails along the course** on the extension's screen.
+  the phone link select your course first and tap **Download trails for** *course* on the extension's screen (it shows while
+  some of the course's trails are missing).
 - The data is only as good as OpenStreetMap's tagging. Trails without an MTB grade are matched but not drawn.
 - Your position leaves the device only as the squares being downloaded.
 
 <img src="docs/settings.png" width="240" alt="MTB Trails settings screen">
 
-## Your trail files
+## Trail sources
 
-On the extension's screen, under **Your trail files**, you can add trails from a file you're allowed to use, such
-as a "trails only" Garmin export of your region:
+On the extension's screen, under **Trail sources**, tick the sources to use: **OpenStreetMap** and each imported
+file. Only ticked sources are used for the fields, the alerts, the live lines and the map layer. With
+OpenStreetMap off, no squares are downloaded; the ones already downloaded stay for when it's ticked again. The
+trash icon next to a source deletes its downloaded or imported trails.
 
-- **Import a file from storage:** copy the `.img` (or a `.zip` with one) to the bike computer, e.g. into
+**Import trail file** adds trails from a file you're allowed to use, such as a "trails only" Garmin export of
+your region:
+
+- **From storage:** copy the `.img` (or a `.zip` with one) to the bike computer, e.g. into
   `Download`, and pick it. The picker's file list may ignore taps on some builds; the arrow keys and Enter work.
-- **Download from the link and import:** any `http(s)` link to a `.img` or `.zip`. It downloads over the bike
+- **From a link:** any `http(s)` link to a `.img` or `.zip`. It downloads over the bike
   computer's own Wi-Fi, not the phone link: the SDK's requests through the host are limited to 100 KiB. Links
   that need a login don't work, and a link that returns a web page is refused with a message.
 
 The file is converted on the device into the same squares as the OpenStreetMap tiles, compressed into one file
 (a whole country, 110,000 lines from a 16 MB export, takes about a minute and 27 MB). Its trails are matched in
 the Trail field and drawn on the map with the OpenStreetMap ones: easy green, intermediate blue, difficult and
-extreme black. Bike paths, dirt roads and other lines are matched but not drawn. Where both cover the same spot,
-the closer line wins, and the file's line wins a tie. A newer file of the same region (same map description)
+extreme black. Bike paths, dirt roads and other lines are matched but not drawn. Where a ticked file and
+OpenStreetMap both have trails, the file's are used. A newer file of the same region (same map description)
 replaces the old one; each file can be deleted. Imported files never leave the device.
 
 Only unencrypted IMG files are read, up to 120 MB. The line types follow the common "trails only" export layout:
@@ -80,8 +100,8 @@ a general Garmin map imports little or nothing.
 - Garmin files often cut one trail into pieces at every junction. Pieces with the name of the trail you're on
   count as that trail.
 - An alert needs a named or graded trail branching off, and each junction alerts once.
-- One-way trails aren't marked on the map. The arrows tried were too small to read, or the map drew them under
-  the trail lines.
+- Without the map layer below, one-way trails aren't marked on the live lines: the arrows tried there were too
+  small to read, or the map drew them under the trail lines.
 
 ## Build settings for testing
 

@@ -63,6 +63,17 @@ final class Tiles {
 
     private Tiles() {}
 
+    /** The square named "row_column", maybe with a file extension; null for other names. */
+    static Tile squareOf(String name) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+)_(-?\\d+)(\\.\\w+)?").matcher(name);
+        if (!m.matches()) return null;
+        try {
+            return new Tile(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     static long cellKey(int lat, int lon) { return ((long) lat << 32) ^ (lon & 0xFFFFFFFFL); }
 
     /** Squares that come within radius meters of a point, nearest first. */

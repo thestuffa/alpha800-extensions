@@ -5,8 +5,8 @@ brake pads, chain, tubeless sealant and more. APK: `alpha800-service`.
 
 <img src="docs/alert.png" width="240" alt="Reminder at the start of a ride: Due, Fork lowers 2.1 h over">
 
-<img src="docs/settings.png" width="240" alt="Service Tracker screen with the fork lowers overdue">
-<img src="docs/field.png" width="240" alt="Service Tracker screen with the Next service field preview">
+<img src="docs/settings.png" width="240" alt="Service Tracker screen with each item's hours">
+<img src="docs/field.png" width="240" alt="Next service field preview">
 
 ## What it adds
 

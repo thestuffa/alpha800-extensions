@@ -2,8 +2,8 @@
 # Downloads XCADEY's SDK release into ./maven, where the build looks for it.
 # The SDK is XCADEY's own work and isn't redistributed here.
 set -eu
-VERSION=0.1.0-rc.1
-SHA256=3104e5b65cf146531e1eae3debdf3689f24fa723c6dcd3385243b351df9cb6bd
+VERSION=0.1.0-rc.2
+SHA256=339687047299a307c31f4f514aec90f6468352d6cae1bbe90d8cf6cb9865663f
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

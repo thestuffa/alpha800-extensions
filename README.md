@@ -1,7 +1,7 @@
 # ALPHA 800 ride extensions
 
 Ride extensions for the **XCADEY ALPHA 800** bike computer, built on XCADEY's official
-[extension SDK](https://github.com/XCADEY-Studio/xcadey-sdk) (`0.1.0-rc.1`). They run on the stock XCADEY app.
+[extension SDK](https://github.com/XCADEY-Studio/xcadey-sdk) (`0.1.0-rc.2`). They run on the stock XCADEY app.
 Each extension is its own app, so install only the ones you want.
 
 | Extension | What it adds |

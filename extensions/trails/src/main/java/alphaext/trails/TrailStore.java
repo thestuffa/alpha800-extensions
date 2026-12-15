@@ -61,6 +61,9 @@ final class TrailStore {
     /** Imported trails (TrailImport packs) per square; every square looked at has an entry, maybe empty. */
     private final Map<Tiles.Tile, List<Trail>> imported = new HashMap<>();
     private final File importRoot;
+    private final android.content.SharedPreferences prefs;
+    /** Every imported file, and the ones switched on. */
+    private volatile List<TrailImport.Pack> allPacks;
     private volatile List<TrailImport.Pack> packs;
     private final ArrayDeque<Tiles.Tile> queue = new ArrayDeque<>();
     private final Set<Tiles.Tile> queued = new HashSet<>();
@@ -80,7 +83,9 @@ final class TrailStore {
     private TrailStore(Context context) {
         dir = new File(context.getApplicationContext().getFilesDir(), "tiles-v1");
         importRoot = importRoot(context);
-        packs = TrailImport.packs(importRoot);
+        prefs = context.getApplicationContext().getSharedPreferences(TrailsExtension.PREFS, Context.MODE_PRIVATE);
+        allPacks = TrailImport.packs(importRoot);
+        packs = active(allPacks);
         //noinspection ResultOfMethodCallIgnored
         dir.mkdirs();
         File old = new File(context.getApplicationContext().getFilesDir(), "tiles");
@@ -107,7 +112,37 @@ final class TrailStore {
         return new File(context.getApplicationContext().getFilesDir(), "imported");
     }
 
-    List<TrailImport.Pack> packs() { return packs; }
+    /** Every imported file, on or off. */
+    List<TrailImport.Pack> packs() { return allPacks; }
+
+    /** The imported files switched on. */
+    List<TrailImport.Pack> activePacks() { return packs; }
+
+    /** Whether the downloaded OpenStreetMap trails are used. Any thread. */
+    boolean osmOn() { return prefs.getBoolean("source.osm", true); }
+
+    /** Whether an imported file is used. Any thread. */
+    boolean packOn(String id) { return prefs.getBoolean("source." + id, true); }
+
+    /** Main thread: switches a source on or off ("osm" or a file's id). */
+    void setSource(String source, boolean on) {
+        prefs.edit().putBoolean("source." + source, on).apply();
+        if (source.equals("osm") && !on) {
+            // Keep the files on disk for when it's switched on again, but stop using and fetching them.
+            loaded.clear();
+            queue.clear();
+            queued.clear();
+            pendingCount = fetching ? 1 : 0;
+            prefetched = null;
+        }
+        importsChanged();
+    }
+
+    private List<TrailImport.Pack> active(List<TrailImport.Pack> all) {
+        List<TrailImport.Pack> on = new ArrayList<>();
+        for (TrailImport.Pack pack : all) if (packOn(pack.id)) on.add(pack);
+        return on;
+    }
 
     /** True when an imported trail file covers this position. */
     boolean importedCovers(double lat, double lon) {
@@ -119,7 +154,8 @@ final class TrailStore {
 
     /** Main thread: a trail file was imported or deleted. */
     void importsChanged() {
-        packs = TrailImport.packs(importRoot);
+        allPacks = TrailImport.packs(importRoot);
+        packs = active(allPacks);
         imported.clear();
         changed();
     }
@@ -143,6 +179,14 @@ final class TrailStore {
     int pendingCount() { return pendingCount; }
 
     int loadedTiles() { return loaded.size(); }
+
+    /** Disk space of the downloaded squares. */
+    long cachedBytes() {
+        File[] files = dir.listFiles();
+        long total = 0;
+        if (files != null) for (File f : files) total += f.length();
+        return total;
+    }
 
     int cachedTiles() {
         String[] names = dir.list((d, name) -> !name.equals(COVERAGE));
@@ -192,6 +236,7 @@ final class TrailStore {
     /** Course squares still missing from the disk cache, for the settings screen. */
     int missingAlong(RideRoute route) {
         int missing = 0;
+        if (!osmOn()) return 0;
         for (Tiles.Tile tile : tilesOf(route)) {
             if (!inCoverage(tile)) continue;
             if (!file(tile, ".json").exists() && !file(tile, ".none").exists()) missing++;
@@ -222,13 +267,29 @@ final class TrailStore {
     Collection<Trail> trailsNear(double lat, double lon, double radius) {
         Map<String, Trail> out = new LinkedHashMap<>();
         // Imported trails first, so with the same distance the rider's own file wins.
-        for (Map<Tiles.Tile, List<Trail>> source : Arrays.asList(imported, loaded)) {
+        List<Map<Tiles.Tile, List<Trail>>> sources = osmOn() ? Arrays.asList(imported, loaded)
+                : java.util.Collections.singletonList(imported);
+        for (Map<Tiles.Tile, List<Trail>> source : sources) {
             for (Map.Entry<Tiles.Tile, List<Trail>> entry : source.entrySet()) {
                 if (entry.getKey().distanceMeters(lat, lon) > radius) continue;
+                // Where a ticked file has trails, OpenStreetMap's are left out, as on the map layer.
+                if (source == loaded && packHas(entry.getKey())) continue;
                 for (Trail trail : entry.getValue()) out.put(trail.key, trail);
             }
         }
         return out.values();
+    }
+
+    /** True when a ticked file has trails in this square. */
+    private boolean packHas(Tiles.Tile tile) {
+        for (TrailImport.Pack pack : packs) {
+            try {
+                if (TrailImport.Index.of(new File(importRoot, pack.id)).contains(tile)) return true;
+            } catch (IOException e) {
+                // A damaged pack: ignore it.
+            }
+        }
+        return false;
     }
 
     void clearCache() {
@@ -249,7 +310,7 @@ final class TrailStore {
 
     /** Makes a square available: from memory, from disk, or by queueing a download. */
     private void request(Tiles.Tile tile, boolean load, boolean front) {
-        if (!inCoverage(tile)) return;
+        if (!osmOn() || !inCoverage(tile)) return;
         File json = file(tile, ".json");
         File none = file(tile, ".none");
         File present = json.exists() ? json : none.exists() ? none : null;
@@ -280,7 +341,7 @@ final class TrailStore {
 
     private void pump() {
         main.removeCallbacks(pump);
-        if (fetching || link == null || !link.ready()) return;
+        if (fetching || link == null || !link.ready() || !osmOn()) return;
         boolean needCoverage = coverageStale() && (!queue.isEmpty() || coverage == null);
         if (!needCoverage && queue.isEmpty()) return;
         long wait = resumeAt - SystemClock.elapsedRealtime();
@@ -405,7 +466,15 @@ final class TrailStore {
 
     private File file(Tiles.Tile tile, String suffix) { return new File(dir, tile.key() + suffix); }
 
-    private static String read(File file) throws IOException {
+    /** Downloaded squares with trails (not the empty ones). Any thread. */
+    List<File> cachedFiles() {
+        File[] files = dir.listFiles((d, name) -> name.endsWith(".json") && !name.equals(COVERAGE));
+        return files == null ? new ArrayList<>() : Arrays.asList(files);
+    }
+
+    File cachedFile(Tiles.Tile tile) { return file(tile, ".json"); }
+
+    static String read(File file) throws IOException {
         return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 

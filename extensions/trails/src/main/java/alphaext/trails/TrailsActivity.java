@@ -1,17 +1,16 @@
 package alphaext.trails;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
-import android.text.InputType;
-import android.text.format.DateFormat;
-import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.InputType;
+import android.text.format.DateFormat;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import com.xcadey.sdk.ConfigurationListener;
@@ -23,156 +22,106 @@ import java.util.Locale;
 import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
 import alphaext.common.PreviewSlot;
-import alphaext.common.StatusText;
+import alphaext.common.Ui;
 
-/** Status, trail downloads for the selected course, and previews of the Trail field. */
+/** Alerts, trail sources and field colours; opened with {@link Ui#PREVIEWS}, the field previews. */
 public final class TrailsActivity extends Activity
-        implements HostLink.Observer, TrailStore.Listener, TrailImporter.Listener {
+        implements HostLink.Observer, TrailStore.Listener, TrailImporter.Listener, TrailLayer.Listener {
     private static final int PICK_FILE = 1;
     private HostLink link;
     private TrailImporter importer;
-    private TextView importStatus;
-    private LinearLayout packList;
-    private List<TrailImport.Pack> shownPacks;
-    private Button pick;
-    private EditText url;
-    private Button fetch;
     private TrailStore store;
-    private TextView status;
-    private Button download;
+    private TrailLayer layer;
+    private boolean previews;
+    private Ui ui;
+    private TextView notice;
+    private LinearLayout sources;
+    private String shownSources;
+    private Button course;
+    private Button importButton;
     private PreviewSlot[] slots;
     /** Debug builds only: a URL from the "probe" intent extra, requested once through the host to time it. */
     private String probe;
-    private String probeResult;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         store = TrailStore.get(this);
+        layer = TrailLayer.get(this);
         importer = TrailImporter.get(this);
-        int pad = (int) (12 * getResources().getDisplayMetrics().density);
-        int slotWidth = getResources().getDisplayMetrics().widthPixels - 2 * pad;
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(pad, pad, pad, pad);
-        TextView title = new TextView(this);
-        title.setText("MTB Trails");
-        title.setTextSize(22);
-        column.addView(title);
-        TextView help = new TextView(this);
-        help.setText("Adds a Trail field to the data page editor's Extension fields: the trail you're riding "
-                + "(OpenStreetMap, or your trail files below), its MTB difficulty (S0–S6, or the IMBA rating), and a warning when you ride a one-way "
-                + "trail the wrong way. On the ride map, graded trails within 1.5 km are drawn in their "
-                + "difficulty color: S0 green, S1 blue, S2 red, S3 black, S4+ purple, no bikes gray.\n\n"
-                + "In Ride extensions allow ride location, network requests and map control; allow routes too "
-                + "to download trails along a selected course before you lose signal, and alerts, sounds and "
-                + "notifications plus writing FIT developer data for the trail name and junction alerts.\n\n"
-                + "Next junction (another field) looks 150 m ahead along the trail you're riding and lists each way "
-                + "out with an arrow, its grade and name.");
-        column.addView(help);
-        status = new TextView(this);
-        status.setPadding(0, pad, 0, pad / 2);
-        column.addView(status);
-        download = new Button(this);
-        download.setText("Download trails along the course");
-        download.setOnClickListener(v -> {
-            if (link != null) store.prefetchAgain(link.route());
-        });
-        column.addView(download);
-        Button clear = new Button(this);
-        clear.setText("Delete downloaded trails");
-        clear.setOnClickListener(v -> store.clearCache());
-        column.addView(clear);
-        android.widget.CheckBox announce = new android.widget.CheckBox(this);
-        announce.setText("Show \"Trail: <name>\" for a few seconds when you ride onto a named trail (allow alerts, "
-                + "sounds and notifications). The trail you're on is drawn wider on the map.");
-        announce.setChecked(getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE).getBoolean("announce", true));
-        announce.setOnCheckedChangeListener((v, on) ->
-                getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE).edit().putBoolean("announce", on).apply());
-        column.addView(announce);
-        android.widget.CheckBox junctionAlert = new android.widget.CheckBox(this);
-        junctionAlert.setText("Show the ways out when you get near a junction on a trail");
-        junctionAlert.setChecked(getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE)
-                .getBoolean("junction-alert", true));
-        junctionAlert.setOnCheckedChangeListener((v, on) -> getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE)
-                .edit().putBoolean("junction-alert", on).apply());
-        column.addView(junctionAlert);
-        addImportSection(column, pad);
-        column.addView(FieldTheme.chooser(this, this::render));
-        TextView label = new TextView(this);
-        label.setText("\nPreview (sample trails)");
-        column.addView(label);
-        slots = new PreviewSlot[] {new PreviewSlot(this, slotWidth, 110), new PreviewSlot(this, slotWidth, 110),
-                new PreviewSlot(this, slotWidth, 110), new PreviewSlot(this, slotWidth, 80),
-                new PreviewSlot(this, slotWidth, 150)};
-        for (PreviewSlot slot : slots) column.addView(slot.view);
-        TextView credit = new TextView(this);
-        credit.setText("\nTrail data © OpenStreetMap contributors, ODbL, rebuilt monthly into map squares of about 2 km. "
-                + "Your position leaves the device only as the squares being downloaded. Imported trail files stay "
-                + "on this device.");
-        column.addView(credit);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(column);
-        setContentView(scroll);
-    }
-
-    private void addImportSection(LinearLayout column, int pad) {
-        TextView title = new TextView(this);
-        title.setText("Your trail files");
-        title.setTextSize(18);
-        title.setPadding(0, pad * 2, 0, pad / 2);
-        column.addView(title);
-        TextView help = new TextView(this);
-        help.setText("Import trail files you're allowed to use, such as your region's \"trails only\" Garmin export "
-                + "(.img, or a .zip with one). Its trails are shown with the OpenStreetMap ones, colored by their "
-                + "grade: easy green, intermediate blue, difficult and extreme black. A newer file of the same "
-                + "region replaces the old one. A link is downloaded over the bike computer's Wi-Fi; links that "
-                + "need a login don't work.");
-        column.addView(help);
-        packList = new LinearLayout(this);
-        packList.setOrientation(LinearLayout.VERTICAL);
-        column.addView(packList);
-        importStatus = new TextView(this);
-        importStatus.setPadding(0, pad / 2, 0, pad / 2);
-        column.addView(importStatus);
-        pick = new Button(this);
-        pick.setText("Import a file from storage");
-        pick.setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("*/*");
-            try {
-                startActivityForResult(intent, PICK_FILE);
-            } catch (RuntimeException e) {
-                importStatus.setText("No file picker on this device");
-            }
-        });
-        column.addView(pick);
-        url = new EditText(this);
-        url.setHint("https://… link to a .img or .zip");
-        url.setSingleLine(true);
-        url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        url.setImeOptions(EditorInfo.IME_ACTION_GO);
-        url.setText(getSharedPreferences("import", MODE_PRIVATE).getString("url", ""));
-        url.setOnEditorActionListener((v, action, event) -> {
-            startDownload();
-            return true;
-        });
-        column.addView(url);
-        fetch = new Button(this);
-        fetch.setText("Download from the link and import");
-        fetch.setOnClickListener(v -> startDownload());
-        column.addView(fetch);
-    }
-
-    private void startDownload() {
-        String link = url.getText().toString().trim();
-        if (!link.matches("(?i)https?://.+")) {
-            importStatus.setText("Enter a link starting with https:// or http://");
+        ui = new Ui(this);
+        previews = Ui.previews(this);
+        if (previews) {
+            ui.title("Field previews", "Sample trails");
+            slots = new PreviewSlot[] {new PreviewSlot(this, ui.width, 110), new PreviewSlot(this, ui.width, 110),
+                    new PreviewSlot(this, ui.width, 110), new PreviewSlot(this, ui.width, 80),
+                    new PreviewSlot(this, ui.width, 150)};
+            for (PreviewSlot slot : slots) ui.column.addView(slot.view);
             return;
         }
-        getSharedPreferences("import", MODE_PRIVATE).edit().putString("url", link).apply();
-        importer.importUrl(link);
-        onImportChanged();
+        ui.title("MTB Trails", "Trail name, difficulty and junctions while you ride, and trails on the map.");
+        notice = ui.notice();
+
+        ui.section("Alerts");
+        ui.toggle("Trail name alert", getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE), "announce", true);
+        ui.toggle("Junction alert", getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE), "junction-alert",
+                true);
+
+        ui.section("Trail sources");
+        sources = new LinearLayout(this);
+        sources.setOrientation(LinearLayout.VERTICAL);
+        ui.column.addView(sources);
+        course = ui.button("Download trails for this course", () -> {
+            if (link != null) store.prefetchAgain(link.route());
+        });
+        importButton = ui.button("Import trail file", this::chooseImport);
+
+        ui.section("Fields");
+        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.previewsButton();
+        ui.footer("Trail data © OpenStreetMap contributors");
+    }
+
+    private void chooseImport() {
+        new AlertDialog.Builder(this)
+                .setTitle("Import trail file")
+                .setItems(new String[] {"From storage", "From a link"}, (d, which) -> {
+                    if (which == 0) pickFile();
+                    else askLink();
+                })
+                .show();
+    }
+
+    private void pickFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try {
+            startActivityForResult(intent, PICK_FILE);
+        } catch (RuntimeException e) {
+            Ui.show(notice, "No file picker on this device.");
+        }
+    }
+
+    private void askLink() {
+        EditText url = new EditText(this);
+        url.setHint("https://… .img or .zip");
+        url.setSingleLine(true);
+        url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        url.setText(getSharedPreferences("import", MODE_PRIVATE).getString("url", ""));
+        new AlertDialog.Builder(this)
+                .setTitle("Import from a link")
+                .setView(url)
+                .setPositiveButton("Import", (d, w) -> {
+                    String link = url.getText().toString().trim();
+                    if (!link.matches("(?i)https?://.+")) {
+                        Ui.show(notice, "Enter a link starting with https://");
+                        return;
+                    }
+                    getSharedPreferences("import", MODE_PRIVATE).edit().putString("url", link).apply();
+                    importer.importUrl(link);
+                    onImportChanged();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     @Override
@@ -185,118 +134,120 @@ public final class TrailsActivity extends Activity
     }
 
     @Override
-    public void onImportChanged() {
-        boolean busy = importer.busy();
-        importStatus.setText(importer.status());
-        pick.setEnabled(!busy);
-        fetch.setEnabled(!busy);
-        showPacks();
-    }
+    public void onImportChanged() { render(); }
 
-    private void showPacks() {
+    @Override
+    public void onLayerChanged() { render(); }
+
+    /** One row per source, rebuilt only when something it shows changed. */
+    private void showSources(RideRoute route) {
+        boolean osm = store.osmOn();
+        long bytes = store.cachedBytes();
+        boolean downloading = osm && store.pendingCount() > 0;
         List<TrailImport.Pack> packs = store.packs();
-        if (packs == shownPacks) return;
-        shownPacks = packs;
-        packList.removeAllViews();
-        if (packs.isEmpty()) {
-            TextView none = new TextView(this);
-            none.setText("\nNo trail files imported.");
-            packList.addView(none);
-            return;
-        }
+        StringBuilder sig = new StringBuilder().append(osm).append(bytes / 100_000).append(downloading);
+        for (TrailImport.Pack pack : packs) sig.append(pack.id).append(store.packOn(pack.id));
+        if (sig.toString().equals(shownSources)) return;
+        shownSources = sig.toString();
+        sources.removeAllViews();
+        String line = downloading ? "Downloading…"
+                : bytes > 0 ? String.format(Locale.ROOT, "%.1f MB offline", bytes / 1e6) : null;
+        sources.addView(ui.item("OpenStreetMap", line, osm, (b, on) -> store.setSource("osm", on),
+                bytes > 0 ? "Delete the downloaded OpenStreetMap trails?" : null,
+                bytes > 0 ? store::clearCache : null));
         for (TrailImport.Pack pack : packs) {
-            TextView text = new TextView(this);
-            StringBuilder s = new StringBuilder("\n").append(pack.name).append('\n')
-                    .append(String.format(Locale.ROOT, "%,d trails", pack.trails));
-            Integer easy = pack.counts.get("easy"), mid = pack.counts.get("intermediate"),
-                    hard = pack.counts.get("difficult"), extreme = pack.counts.get("extreme");
-            s.append(String.format(Locale.ROOT, " (%,d graded)", n(easy) + n(mid) + n(hard) + n(extreme)))
-                    .append(", from ").append(pack.source).append(", ")
-                    .append(DateFormat.getDateFormat(this).format(new java.util.Date(pack.importedAt)));
-            text.setText(s);
-            packList.addView(text);
-            Button delete = new Button(this);
-            delete.setText("Delete " + pack.name);
-            delete.setOnClickListener(v -> {
-                if (importer.busy()) return;
-                TrailImport.delete(TrailStore.importRoot(this), pack.id);
-                store.importsChanged();
-            });
-            packList.addView(delete);
+            String sub = String.format(Locale.ROOT, "%,d trails · %s", pack.trails,
+                    DateFormat.getDateFormat(this).format(new java.util.Date(pack.importedAt)));
+            sources.addView(ui.item(pack.name, sub, store.packOn(pack.id), (b, on) -> store.setSource(pack.id, on),
+                    "Delete " + pack.name + "?", () -> {
+                        if (importer.busy()) return;
+                        TrailImport.delete(TrailStore.importRoot(this), pack.id);
+                        getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE).edit()
+                                .remove("source." + pack.id).apply();
+                        store.importsChanged();
+                    }));
         }
     }
-
-    private static int n(Integer value) { return value == null ? 0 : value; }
 
     @Override
     protected void onStart() {
         super.onStart();
         importer.setListener(this);
-        onImportChanged();
         store.addListener(this);
+        layer.addListener(this);
         link = HostLink.acquire(this, TrailsExtension.SCOPES, false, this);
         store.attach(link);
         boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        probe = debuggable ? getIntent().getStringExtra("probe") : null;
-        probeResult = null;
+        probe = debuggable && !previews ? getIntent().getStringExtra("probe") : null;
         render();
     }
 
     private void runProbe() {
         String url = probe;
         probe = null;
-        probeResult = "Probe running: " + url;
         long start = SystemClock.elapsedRealtime();
-        link.system().makeHttpRequest("GET", url, null, null, false, result -> {
-            long ms = SystemClock.elapsedRealtime() - start;
-            probeResult = "Probe " + url + "\n→ " + result.status() + ", HTTP " + result.httpStatusCode() + ", "
-                    + (result.httpBody() == null ? 0 : result.httpBody().length) + " bytes, " + ms + " ms";
-            android.util.Log.i("TrailsProbe", probeResult.replace('\n', ' '));
-            render();
-        });
+        link.system().makeHttpRequest("GET", url, null, null, false, result -> android.util.Log.i("TrailsProbe",
+                "Probe " + url + " → " + result.status() + ", HTTP " + result.httpStatusCode() + ", "
+                        + (result.httpBody() == null ? 0 : result.httpBody().length) + " bytes, "
+                        + (SystemClock.elapsedRealtime() - start) + " ms"));
     }
 
     @Override
     protected void onStop() {
         importer.setListener(null);
         store.removeListener(this);
+        layer.removeListener(this);
         link.release(this);
         link = null;
         super.onStop();
     }
 
     @Override
-    public void onHostChanged(HostLink link) { render(); }
+    public void onHostChanged(HostLink link) {
+        render();
+        if (!previews && link.ready() && link.rideStateKnown() && !link.riding()) layer.refresh(link);
+    }
 
     @Override
     public void onTrailsChanged() {
-        showPacks();
         render();
+        if (!previews && link != null && link.ready() && link.rideStateKnown() && !link.riding()) {
+            layer.refresh(link);
+        }
     }
 
     private void render() {
         if (link == null) return;
-        if (probe != null && link.ready()) runProbe();
-        StringBuilder s = new StringBuilder(StatusText.connection(link)).append('\n');
-        s.append("Ride location: ").append(StatusText.access(link, ConfigurationListener.Scope.RIDING_LOCATION))
-                .append("\nRoutes: ").append(StatusText.access(link, ConfigurationListener.Scope.RIDE_ROUTE))
-                .append("\n\nDownloaded map squares: ").append(store.cachedTiles())
-                .append("\nWaiting to download: ").append(store.pendingCount())
-                .append("\nLast download: ").append(store.lastResult())
-                .append("\nLast trail alert: ").append(TrailsExtension.lastAlert);
-        RideRoute route = link.route();
-        if (route == null) {
-            s.append("\n\nNo course selected.");
-            download.setEnabled(false);
-        } else {
-            int total = store.tilesAlong(route);
-            int missing = store.missingAlong(route);
-            s.append("\n\nCourse: ").append(route.name()).append(", ").append(total).append(" map squares, ")
-                    .append(missing == 0 ? "all downloaded" : missing + " not downloaded yet");
-            download.setEnabled(missing > 0 && link.ready());
+        if (previews) {
+            renderPreviews();
+            return;
         }
-        if (probeResult != null) s.append("\n\n").append(probeResult);
-        status.setText(s);
+        if (probe != null && link.ready()) runProbe();
+        // Only what the rider has to act on, or work in progress.
+        String text = Ui.problem(link, ConfigurationListener.Scope.RIDING_LOCATION);
+        String imported = importer.status();
+        if (text == null && (importer.busy() || imported.startsWith("Import failed"))) {
+            text = imported;
+        }
+        if (text == null) text = layer.notice();
+        Ui.show(notice, text);
+        importButton.setEnabled(!importer.busy());
+
+        RideRoute route = link.route();
+        showSources(route);
+        boolean osm = store.osmOn();
+        int missing = route == null || !osm ? 0 : store.missingAlong(route);
+        course.setVisibility(missing > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
+        boolean downloading = store.pendingCount() > 0;
+        course.setEnabled(!downloading && link.ready());
+        course.setText(downloading ? "Downloading trails…" : "Download trails for " + routeName(route));
+    }
+
+    private static String routeName(RideRoute route) {
+        return route == null || route.name() == null || route.name().isEmpty() ? "this course" : route.name();
+    }
+
+    private void renderPreviews() {
         Matcher.Match[] samples = {Samples.onTrail(), Samples.wrongWay(), Samples.imba(), Samples.offTrail()};
         FieldTheme theme = FieldTheme.current(this, null, null);
         for (int i = 0; i < slots.length; i++) {

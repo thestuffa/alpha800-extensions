@@ -4,7 +4,7 @@ Shows where the wind blows relative to your direction of travel, and warns you b
 `alpha800-headwind`.
 
 <img src="docs/ride-page.png" width="240" alt="Ride page with the Headwind arrow, wind gusts and air temperature">
-<img src="docs/settings.png" width="240" alt="Headwind settings screen with a preview">
+<img src="docs/settings.png" width="240" alt="Headwind screen: rain alert and field colours">
 
 ## What it adds
 

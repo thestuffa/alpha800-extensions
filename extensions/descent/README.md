@@ -4,7 +4,7 @@ Shows the next downhill on your course before you reach it: how far it drops, ho
 and where the tight turns are. APK: `alpha800-descent`.
 
 <img src="docs/ride-page.png" width="240" alt="Ride page with Next descent below the Headwind arrow, at night">
-<img src="docs/settings.png" width="240" alt="Next Descent screen with the course status and a preview">
+<img src="docs/settings.png" width="240" alt="Next Descent screen">
 
 The ride page above was taken at home, far from the test course, so the bike computer shows its own off-route
 banner. The course is a test route in Les Gavarres (Girona) built from OpenStreetMap tracks.
