@@ -2,6 +2,7 @@ package alphaext.trails;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
@@ -13,13 +14,15 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.xcadey.sdk.ConfigurationListener;
 import com.xcadey.sdk.RideRoute;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import alphaext.common.FieldTheme;
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 import alphaext.common.PreviewSlot;
 import alphaext.common.Ui;
@@ -50,6 +53,7 @@ public final class TrailsActivity extends Activity
         layer = TrailLayer.get(this);
         importer = TrailImporter.get(this);
         ui = new Ui(this);
+        ui.onChange = this::render;
         previews = Ui.previews(this);
         if (previews) {
             ui.title("Field previews", "Sample trails");
@@ -216,6 +220,24 @@ public final class TrailsActivity extends Activity
         }
     }
 
+    /** The XCADEY switches MTB Trails needs: network only for OpenStreetMap, FIT and alerts only for alerts. */
+    private List<Grant> needed() {
+        SharedPreferences prefs = getSharedPreferences(TrailsExtension.PREFS, MODE_PRIVATE);
+        List<Grant> needed = new ArrayList<>();
+        needed.add(Grant.RIDER_PROFILE);
+        needed.add(Grant.LOCATION);
+        needed.add(Grant.NAVIGATION);
+        needed.add(Grant.MAP);
+        // Only XCADEY apps with offline overlays have this switch: they answer the layer's calls.
+        if (link != null && Grants.on(this, link, Grant.OVERLAYS) != null) needed.add(Grant.OVERLAYS);
+        if (store.osmOn()) needed.add(Grant.NETWORK);
+        if (prefs.getBoolean("announce", true) || prefs.getBoolean("junction-alert", true)) {
+            needed.add(Grant.FIT);
+            needed.add(Grant.ALERTS);
+        }
+        return needed;
+    }
+
     private void render() {
         if (link == null) return;
         if (previews) {
@@ -224,7 +246,7 @@ public final class TrailsActivity extends Activity
         }
         if (probe != null && link.ready()) runProbe();
         // Only what the rider has to act on, or work in progress.
-        String text = Ui.problem(link, ConfigurationListener.Scope.RIDING_LOCATION);
+        String text = ui.missing(link, needed(), this::render);
         String imported = importer.status();
         if (text == null && (importer.busy() || imported.startsWith("Import failed"))) {
             text = imported;

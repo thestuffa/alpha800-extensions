@@ -23,6 +23,8 @@ import java.util.Set;
 
 import alphaext.common.FieldCanvas;
 import alphaext.common.FieldTheme;
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 
 public final class TrailsExtension extends XcadeyExtension
@@ -98,8 +100,17 @@ public final class TrailsExtension extends XcadeyExtension
         super.onDestroy();
     }
 
+    private Grants.FitWatch fitWatch;
+
+    /** Learns from each ride whether XCADEY lets this extension write FIT data. */
+    private Grants.FitWatch fitWatch() {
+        if (fitWatch == null) fitWatch = new Grants.FitWatch(this);
+        return fitWatch;
+    }
+
     @Override
     public void onHostChanged(HostLink link) {
+        fitWatch().recording(link.riding());
         // The first call comes from inside HostLink.acquire, before onCreate has stored the link.
         this.link = link;
         store.attach(link);
@@ -189,7 +200,10 @@ public final class TrailsExtension extends XcadeyExtension
         if (trail == null || !getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("announce", true)) return;
         String dot = trail.dot();
         String title = (dot.isEmpty() ? "" : dot + " ") + trail.name;
-        link.system().showRideAlert("trail", title, null, ALERT_MS, result -> lastAlert = title + ": " + result.status());
+        link.system().showRideAlert("trail", title, null, ALERT_MS, result -> {
+            Grants.result(this, Grant.ALERTS, result);
+            lastAlert = title + ": " + result.status();
+        });
     }
 
     /** Lists the ways out once per junction as the rider gets near it (setting "junction-alert"). */
@@ -221,7 +235,10 @@ public final class TrailsExtension extends XcadeyExtension
         if (text.length() > 300) text = text.substring(0, 299) + "…";
         String shown = title;
         link.system().showRideAlert("junction", title, text, JUNCTION_ALERT_MS,
-                result -> lastAlert = shown + ": " + result.status());
+                result -> {
+                    Grants.result(this, Grant.ALERTS, result);
+                    lastAlert = shown + ": " + result.status();
+                });
     }
 
     static final String PREFS = "trails";
@@ -283,6 +300,7 @@ public final class TrailsExtension extends XcadeyExtension
 
     @Override
     protected Runnable startFit(FitRideWriter writer) {
+        fitWatch().started();
         fit = writer;
         return () -> {
             if (fit == writer) fit = null;
@@ -291,6 +309,7 @@ public final class TrailsExtension extends XcadeyExtension
 
     @Override
     protected Runnable startMap(MapOverlayChange.Emitter emitter) {
+        Grants.set(this, Grant.MAP, true);
         map = emitter;
         published.clear();
         mapDirty = true;

@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
 
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 
 /**
@@ -128,6 +130,7 @@ final class Weather {
         link.system().makeHttpRequest("GET", url, Collections.singletonMap("Accept", "application/json"), null,
                 false, result -> {
                     fetching = false;
+                    Grants.result(app, Grant.NETWORK, result);
                     handle(app, result, lat, lon);
                 });
     }

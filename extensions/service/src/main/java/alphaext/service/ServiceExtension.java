@@ -18,6 +18,8 @@ import java.util.List;
 
 import alphaext.common.FieldCanvas;
 import alphaext.common.FieldTheme;
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 import alphaext.common.Units;
 
@@ -61,8 +63,17 @@ public final class ServiceExtension extends XcadeyExtension implements HostLink.
         super.onDestroy();
     }
 
+    private Grants.FitWatch fitWatch;
+
+    /** Learns from each ride whether XCADEY lets this extension write FIT data. */
+    private Grants.FitWatch fitWatch() {
+        if (fitWatch == null) fitWatch = new Grants.FitWatch(this);
+        return fitWatch;
+    }
+
     @Override
     public void onHostChanged(HostLink link) {
+        fitWatch().recording(link.riding());
         RidingLocation location = link.location();
         if (location != null) {
             FieldTheme.remember(this, location.coordinate().latitude(), location.coordinate().longitude());
@@ -121,6 +132,7 @@ public final class ServiceExtension extends XcadeyExtension implements HostLink.
         if (title == null) return;
         link.system().showRideAlert("service", title, Ledger.alertDetail(due, Units.imperialDistance(link.profile())),
                 ALERT_MS, result -> {
+                    Grants.result(this, Grant.ALERTS, result);
                     lastAlert = title + ": " + result.status();
                     android.util.Log.i("ServiceTracker", "Alert " + lastAlert);
                 });
@@ -128,6 +140,7 @@ public final class ServiceExtension extends XcadeyExtension implements HostLink.
 
     @Override
     protected Runnable startFit(FitRideWriter writer) {
+        fitWatch().started();
         fit = writer;
         writeSession();
         return () -> {

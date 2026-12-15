@@ -26,6 +26,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 
 /**
@@ -80,8 +82,11 @@ final class TrailStore {
     private volatile int fetchedCount;
     private volatile int pendingCount;
 
+    private final Context app;
+
     private TrailStore(Context context) {
-        dir = new File(context.getApplicationContext().getFilesDir(), "tiles-v1");
+        app = context.getApplicationContext();
+        dir = new File(app.getFilesDir(), "tiles-v1");
         importRoot = importRoot(context);
         prefs = context.getApplicationContext().getSharedPreferences(TrailsExtension.PREFS, Context.MODE_PRIVATE);
         allPacks = TrailImport.packs(importRoot);
@@ -360,6 +365,7 @@ final class TrailStore {
     }
 
     private void handleCoverage(OperationResult result) {
+        Grants.result(app, Grant.NETWORK, result);
         fetching = false;
         if (result.status() == OperationResult.Status.OK && result.httpStatusCode() == 200) {
             try {
@@ -387,6 +393,7 @@ final class TrailStore {
     }
 
     private void handle(Tiles.Tile tile, OperationResult result) {
+        Grants.result(app, Grant.NETWORK, result);
         fetching = false;
         int http = result.httpStatusCode();
         if (result.status() == OperationResult.Status.OK && (http == 200 || http == 404)) {

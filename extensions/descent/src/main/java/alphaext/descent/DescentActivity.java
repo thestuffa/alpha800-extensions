@@ -5,11 +5,15 @@ import android.os.Bundle;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import com.xcadey.sdk.ConfigurationListener;
 import com.xcadey.sdk.RideRoute;
 
 import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
+
+import java.util.ArrayList;
+import java.util.List;
 import alphaext.common.PreviewSlot;
 import alphaext.common.Ui;
 
@@ -17,6 +21,7 @@ import alphaext.common.Ui;
 public final class DescentActivity extends Activity implements HostLink.Observer {
     private HostLink link;
     private boolean previews;
+    private Ui ui;
     private TextView notice;
     private TextView source;
     private SeekBar position;
@@ -25,7 +30,8 @@ public final class DescentActivity extends Activity implements HostLink.Observer
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Ui ui = new Ui(this);
+        ui = new Ui(this);
+        ui.onChange = this::render;
         previews = Ui.previews(this);
         if (previews) {
             ui.title("Field previews", null);
@@ -71,11 +77,19 @@ public final class DescentActivity extends Activity implements HostLink.Observer
         render();
     }
 
+    /** The XCADEY switches Next Descent needs. */
+    private List<Grant> needed() {
+        List<Grant> needed = new ArrayList<>();
+        needed.add(Grant.RIDER_PROFILE);
+        needed.add(Grant.LOCATION);
+        needed.add(Grant.NAVIGATION);
+        return needed;
+    }
+
     private void render() {
         if (link == null) return;
         if (!previews) {
-            Ui.show(notice, Ui.problem(link, ConfigurationListener.Scope.RIDE_ROUTE,
-                    ConfigurationListener.Scope.RIDING_LOCATION));
+            Ui.show(notice, ui.missing(link, needed(), this::render));
             return;
         }
         RideRoute route = link.route();

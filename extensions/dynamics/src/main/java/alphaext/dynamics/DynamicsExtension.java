@@ -29,6 +29,8 @@ import java.util.Locale;
 
 import alphaext.common.FieldCanvas;
 import alphaext.common.FieldTheme;
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 
 /**
@@ -109,8 +111,17 @@ public final class DynamicsExtension extends XcadeyExtension implements HostLink
         super.onDestroy();
     }
 
+    private Grants.FitWatch fitWatch;
+
+    /** Learns from each ride whether XCADEY lets this extension write FIT data. */
+    private Grants.FitWatch fitWatch() {
+        if (fitWatch == null) fitWatch = new Grants.FitWatch(this);
+        return fitWatch;
+    }
+
     @Override
     public void onHostChanged(HostLink link) {
+        fitWatch().recording(link.riding());
         RideState state = link.rideState();
         if (state != lastState) {
             // HostLink reports IDLE until the bike computer says otherwise, so only an IDLE after riding ends a
@@ -208,7 +219,10 @@ public final class DynamicsExtension extends XcadeyExtension implements HostLink
                     + DynamicsField.length(jump.heightMeters(), current.profile()) + " high · landed "
                     + String.format(Locale.ROOT, "%.1f g", jump.landingG);
             current.system().showRideAlert("jump", title, detail, 4000,
-                    result -> lastAlert = title + ": " + result.status());
+                    result -> {
+                        Grants.result(this, Grant.ALERTS, result);
+                        lastAlert = title + ": " + result.status();
+                    });
             if (prefs.getBoolean("beep", false)) {
                 current.system().playBeepPattern(new int[] {1760, 0, 2349}, new int[] {90, 40, 140}, r -> {});
             }
@@ -239,6 +253,7 @@ public final class DynamicsExtension extends XcadeyExtension implements HostLink
 
     @Override
     protected Runnable startFit(FitRideWriter writer) {
+        fitWatch().started();
         Log.i(TAG, "FIT writer open");
         fit = writer;
         writeSession();

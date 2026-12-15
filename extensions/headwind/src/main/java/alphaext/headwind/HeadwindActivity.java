@@ -6,10 +6,14 @@ import android.os.Bundle;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import com.xcadey.sdk.ConfigurationListener;
 
 import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
+
+import java.util.ArrayList;
+import java.util.List;
 import alphaext.common.PreviewSlot;
 import alphaext.common.Ui;
 
@@ -17,6 +21,7 @@ import alphaext.common.Ui;
 public final class HeadwindActivity extends Activity implements HostLink.Observer {
     private HostLink link;
     private boolean previews;
+    private Ui ui;
     private TextView notice;
     private TextView now;
     private SeekBar headingSlider;
@@ -27,7 +32,8 @@ public final class HeadwindActivity extends Activity implements HostLink.Observe
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Ui ui = new Ui(this);
+        ui = new Ui(this);
+        ui.onChange = this::render;
         previews = Ui.previews(this);
         Weather.restore(this);
         if (previews) {
@@ -114,10 +120,23 @@ public final class HeadwindActivity extends Activity implements HostLink.Observe
         getWindow().getDecorView().postDelayed(this::render, 3000);
     }
 
+    /** The XCADEY switches Headwind needs; alerts only with the rain alert on. */
+    private List<Grant> needed() {
+        List<Grant> needed = new ArrayList<>();
+        needed.add(Grant.FIT);
+        needed.add(Grant.RIDER_PROFILE);
+        needed.add(Grant.LOCATION);
+        needed.add(Grant.NETWORK);
+        if (getSharedPreferences(HeadwindExtension.PREFS, MODE_PRIVATE).getBoolean("rain-alert", true)) {
+            needed.add(Grant.ALERTS);
+        }
+        return needed;
+    }
+
     private void render() {
         if (link == null) return;
         if (!previews) {
-            Ui.show(notice, Ui.problem(link, ConfigurationListener.Scope.RIDING_LOCATION));
+            Ui.show(notice, ui.missing(link, needed(), this::render));
             return;
         }
         Weather.Snapshot weather = Weather.current();

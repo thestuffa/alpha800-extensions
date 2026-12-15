@@ -17,13 +17,13 @@ import android.widget.Spinner;
 import android.widget.TextView;
 
 import com.xcadey.sdk.BikeConfiguration;
-import com.xcadey.sdk.ConfigurationListener;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import alphaext.common.FieldTheme;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 import alphaext.common.PreviewSlot;
 import alphaext.common.Ui;
@@ -33,6 +33,7 @@ import alphaext.common.Units;
 public final class ServiceActivity extends Activity implements HostLink.Observer {
     private HostLink link;
     private boolean previews;
+    private Ui ui;
     private TextView notice;
     private Spinner bikePicker;
     private TextView bikeSummary;
@@ -46,7 +47,8 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Ui ui = new Ui(this);
+        ui = new Ui(this);
+        ui.onChange = this::render;
         pad = ui.pad;
         previews = Ui.previews(this);
         if (previews) {
@@ -115,6 +117,18 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
         return link != null && Units.imperialDistance(link.profile());
     }
 
+    /** The XCADEY switches Service Tracker needs; alerts only with the reminder on. */
+    private List<Grant> needed() {
+        List<Grant> needed = new ArrayList<>();
+        needed.add(Grant.LIVE_METRICS);
+        needed.add(Grant.FIT);
+        needed.add(Grant.RIDER_PROFILE);
+        needed.add(Grant.BIKES);
+        needed.add(Grant.LOCATION);
+        if (Store.prefs(this).getBoolean("start-alert", true)) needed.add(Grant.ALERTS);
+        return needed;
+    }
+
     private void render() {
         if (link == null) return;
         Ledger ledger = Store.get(this);
@@ -128,11 +142,7 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
                     "No service items", imperial(), preview.width, preview.height, theme));
             return;
         }
-        String problem = Ui.problem(link, ConfigurationListener.Scope.BIKES);
-        if (problem == null && link.ready() && Boolean.FALSE.equals(link.metricsGranted())) {
-            problem = Ui.allow(java.util.Collections.singletonList("live metrics"));
-        }
-        Ui.show(notice, problem);
+        Ui.show(notice, ui.missing(link, needed(), this::render));
 
         // Bike choice: the active bike first time round.
         List<String> ids = new ArrayList<>(ledger.bikes.keySet());

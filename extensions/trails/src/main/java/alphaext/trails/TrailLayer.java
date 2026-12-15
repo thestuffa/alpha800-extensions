@@ -26,6 +26,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 
 /**
@@ -93,7 +95,6 @@ final class TrailLayer {
             int percent = s.lastIndexOf("… ");
             return "Updating map trails…" + (percent > 0 ? s.substring(percent + 1) : "");
         }
-        if (s.equals(DENIED)) return s;
         if (s.startsWith("Couldn't")) return "Map trails couldn't be updated.";
         return null;
     }
@@ -144,6 +145,7 @@ final class TrailLayer {
         }
         running = true;
         link.system().listMapOverlayFiles(result -> {
+            Grants.result(context, Grant.OVERLAYS, result);
             switch (result.status()) {
                 case OK:
                     Set<String> installed = new HashSet<>();
@@ -337,6 +339,7 @@ final class TrailLayer {
         link.system().setMapOverlayFile(step.id, step.label, mapFd, themeFd, result -> {
             close(mapFd);
             close(themeFd);
+            Grants.result(context, Grant.OVERLAYS, result);
             //noinspection ResultOfMethodCallIgnored
             step.map.delete();
             Log.i(TAG, "install " + step.id + ": " + result.status());

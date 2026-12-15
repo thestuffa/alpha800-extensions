@@ -20,8 +20,8 @@ Each extension is its own app, so install only the ones you want.
    and connect the ALPHA 800 with its USB cable.
 2. Click **Connect bike computer**, pick it in the list, and tap **Allow** on the bike computer if it asks.
 3. Tick the extensions you want and click **Install**. Run it again any time to update them.
-4. On the ALPHA 800, open **Extensions → Ride extensions**, open the extension, tap **Enable extension** and
-   allow the permissions its README lists.
+4. On the ALPHA 800, open the extension: its screen lists the switches to turn on in
+   **Extensions → Ride extensions**, starting with **Enable extension**.
 5. Add its fields in **Activity modes → Data pages → Extension fields**. Graphical fields work best in a
    full-width slot.
 

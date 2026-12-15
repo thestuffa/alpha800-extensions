@@ -2,6 +2,7 @@ package alphaext.common;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -15,10 +16,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.xcadey.sdk.ConfigurationListener;
 import com.xcadey.sdk.XcadeySystem;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -35,6 +34,8 @@ public final class Ui {
     public final LinearLayout column;
     public final int pad;
     public final int width;
+    /** Runs after any toggle changes. */
+    public Runnable onChange;
 
     public Ui(Activity activity) {
         this.activity = activity;
@@ -65,6 +66,22 @@ public final class Ui {
         }
     }
 
+    private boolean checked;
+
+    /**
+     * What the rider has to do in XCADEY, or null: see {@link #problem(Context, HostLink, List)}. Each time the
+     * host connects, the switches that need a call are checked once, and {@code again} runs when they answer.
+     */
+    public String missing(HostLink link, List<Grants.Grant> needed, Runnable again) {
+        if (!link.ready()) {
+            checked = false;
+        } else if (!checked) {
+            checked = true;
+            Grants.check(activity, link, needed, again);
+        }
+        return problem(activity, link, needed);
+    }
+
     /** A warning line, hidden while its text is empty: see {@link #show}. */
     public TextView notice() {
         TextView notice = text("", WARNING);
@@ -91,7 +108,10 @@ public final class Ui {
         CheckBox box = new CheckBox(activity);
         box.setText(label);
         box.setChecked(prefs.getBoolean(key, fallback));
-        box.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean(key, on).apply());
+        box.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean(key, on).apply();
+            if (onChange != null) onChange.run();
+        });
         column.addView(box);
         return box;
     }
@@ -179,38 +199,25 @@ public final class Ui {
     }
 
     /**
-     * What the rider has to do before the extension works, or null: enable it, update the app, or allow a
-     * permission. Scopes that are only nice to have aren't listed.
+     * What the rider has to do before the extension works, or null: enable it and turn on its switches, turn on
+     * the switches known to be off, or update the app.
      */
-    public static String problem(HostLink link, ConfigurationListener.Scope... needed) {
+    public static String problem(Context context, HostLink link, List<Grants.Grant> needed) {
         XcadeySystem.Status status = link.status();
-        if (status == XcadeySystem.Status.NOT_ENABLED) return "Enable it in Extensions → Ride extensions.";
         if (status == XcadeySystem.Status.INCOMPATIBLE) return "Needs a newer XCADEY app.";
+        if (status == XcadeySystem.Status.NOT_ENABLED) {
+            return switches("In Extensions → Ride extensions, enable it and turn on:", needed);
+        }
         if (status != XcadeySystem.Status.READY) return null;
-        List<String> missing = new ArrayList<>();
-        for (ConfigurationListener.Scope scope : needed) {
-            if (link.access(scope) == ConfigurationListener.Access.DENIED) missing.add(name(scope));
-        }
-        return missing.isEmpty() ? null : allow(missing);
+        List<Grants.Grant> off = Grants.off(context, link, needed);
+        return off.isEmpty() ? null : switches("In Extensions → Ride extensions, turn on:", off);
     }
 
-    /** "Allow ride location and routes in Ride extensions." */
-    public static String allow(List<String> things) {
-        StringBuilder s = new StringBuilder("Allow ");
-        for (int i = 0; i < things.size(); i++) {
-            if (i > 0) s.append(i == things.size() - 1 ? " and " : ", ");
-            s.append(things.get(i));
+    private static String switches(String intro, List<Grants.Grant> grants) {
+        StringBuilder s = new StringBuilder(intro);
+        for (Grants.Grant grant : Grants.Grant.values()) {
+            if (grants.contains(grant)) s.append("\n• ").append(grant.label);
         }
-        return s.append(" in Ride extensions.").toString();
-    }
-
-    private static String name(ConfigurationListener.Scope scope) {
-        switch (scope) {
-            case RIDING_LOCATION: return "ride location";
-            case RIDE_ROUTE: return "routes";
-            case RIDER_PROFILE: return "rider profile";
-            case BIKES: return "bikes";
-            default: return scope.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
-        }
+        return s.toString();
     }
 }

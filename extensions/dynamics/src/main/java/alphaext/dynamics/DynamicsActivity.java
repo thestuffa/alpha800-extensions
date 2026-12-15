@@ -9,13 +9,14 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.TextView;
 
-import com.xcadey.sdk.ConfigurationListener;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import alphaext.common.FieldTheme;
 import alphaext.common.HostLink;
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.PreviewSlot;
 import alphaext.common.Ui;
 
@@ -23,6 +24,7 @@ import alphaext.common.Ui;
 public final class DynamicsActivity extends Activity implements HostLink.Observer {
     private HostLink link;
     private boolean previews;
+    private Ui ui;
     private TextView notice;
     private TextView source;
     private PreviewSlot slot;
@@ -37,7 +39,8 @@ public final class DynamicsActivity extends Activity implements HostLink.Observe
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Ui ui = new Ui(this);
+        ui = new Ui(this);
+        ui.onChange = this::render;
         previews = Ui.previews(this);
         if (previews) {
             ui.title("Field previews", null);
@@ -56,6 +59,7 @@ public final class DynamicsActivity extends Activity implements HostLink.Observe
         alert.setOnCheckedChangeListener((b, on) -> {
             DynamicsExtension.prefs(this).edit().putBoolean("alert", on).apply();
             beep.setEnabled(on);
+            render();
         });
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             Button simulate = ui.button("Simulate a jump (debug build)", () -> {});
@@ -92,16 +96,21 @@ public final class DynamicsActivity extends Activity implements HostLink.Observe
         render();
     }
 
+    /** The XCADEY switches MTB Dynamics needs; alerts only with the jump alert on. */
+    private List<Grant> needed() {
+        List<Grant> needed = new ArrayList<>();
+        needed.add(Grant.LIVE_METRICS);
+        needed.add(Grant.FIT);
+        needed.add(Grant.RIDER_PROFILE);
+        needed.add(Grant.LOCATION);
+        if (DynamicsExtension.prefs(this).getBoolean("alert", true)) needed.add(Grant.ALERTS);
+        return needed;
+    }
+
     private void render() {
         if (link == null) return;
         if (!previews) {
-            String problem = Ui.problem(link, ConfigurationListener.Scope.RIDING_LOCATION);
-            if (problem == null && link.ready() && Boolean.FALSE.equals(link.metricsGranted())) {
-                List<String> missing = new ArrayList<>();
-                missing.add("live metrics");
-                problem = Ui.allow(missing);
-            }
-            Ui.show(notice, problem);
+            Ui.show(notice, ui.missing(link, needed(), this::render));
             return;
         }
         source.setText(link.riding() ? "This ride" : "Sample ride");

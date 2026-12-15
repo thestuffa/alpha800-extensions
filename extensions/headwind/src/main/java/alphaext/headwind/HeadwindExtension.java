@@ -26,6 +26,8 @@ import java.util.Locale;
 
 import alphaext.common.FieldCanvas;
 import alphaext.common.FieldTheme;
+import alphaext.common.Grants;
+import alphaext.common.Grants.Grant;
 import alphaext.common.HostLink;
 import alphaext.common.Units;
 
@@ -71,8 +73,17 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
         super.onDestroy();
     }
 
+    private Grants.FitWatch fitWatch;
+
+    /** Learns from each ride whether XCADEY lets this extension write FIT data. */
+    private Grants.FitWatch fitWatch() {
+        if (fitWatch == null) fitWatch = new Grants.FitWatch(this);
+        return fitWatch;
+    }
+
     @Override
     public void onHostChanged(HostLink link) {
+        fitWatch().recording(link.riding());
         Heading.update(link.location());
         if (link.location() != null) {
             FieldTheme.remember(this, link.location().coordinate().latitude(),
@@ -88,6 +99,7 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
 
     @Override
     protected Runnable startFit(FitRideWriter writer) {
+        fitWatch().started();
         fit = writer;
         writeRecord();
         return () -> {
@@ -125,7 +137,10 @@ public final class HeadwindExtension extends XcadeyExtension implements HostLink
                     FIT_RAIN_IN.value(due.kind == Rain.Kind.RAINING ? 0 : due.minutes)), result -> {});
         }
         link.system().showRideAlert("rain", title, due.alertDetail(), RAIN_ALERT_MS,
-                result -> lastRainAlert = title + ": " + result.status());
+                result -> {
+                    Grants.result(this, Grant.ALERTS, result);
+                    lastRainAlert = title + ": " + result.status();
+                });
     }
 
     @Override
