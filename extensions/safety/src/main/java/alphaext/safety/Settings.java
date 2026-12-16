@@ -12,6 +12,7 @@ final class Settings {
     static final String TRACK = "track";
     private static final String TOPIC = "topic";
     private static final String SENSITIVITY = "sensitivity";
+    private static final String SOUND_OFF = "sound_off";
 
     private Settings() {}
 
@@ -56,6 +57,15 @@ final class Settings {
         } catch (IllegalArgumentException e) {
             return CrashDetector.Sensitivity.MEDIUM;
         }
+    }
+
+    /** XCADEY refused a beep because its Sound setting is off. */
+    static boolean soundOff(Context context) {
+        return prefs(context).getBoolean(SOUND_OFF, false);
+    }
+
+    static void setSoundOff(Context context, boolean off) {
+        if (soundOff(context) != off) prefs(context).edit().putBoolean(SOUND_OFF, off).apply();
     }
 
     static void setSensitivity(Context context, CrashDetector.Sensitivity value) {

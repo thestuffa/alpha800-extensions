@@ -192,7 +192,11 @@ public final class SafetyActivity extends Activity implements HostLink.Observer 
     private void render() {
         if (link == null) return;
         if (!previews) {
-            Ui.show(notice, ui.missing(link, needed(), this::render));
+            String missing = ui.missing(link, needed(), this::render);
+            if (missing == null && Settings.soundOff(this)) {
+                missing = "Crash alerts can't beep: turn on Settings → System → Sound.";
+            }
+            Ui.show(notice, missing);
             return;
         }
         FieldTheme theme = FieldTheme.current(this, null, null);

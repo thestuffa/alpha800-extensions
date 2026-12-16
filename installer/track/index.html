@@ -100,7 +100,10 @@ function start() {
           if (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) points.set(p[0], p);
         }
       }
-      const sorted = [...points.values()].sort((a, b) => a[0] - b[0]);
+      // Only the latest ride: positions from when it started.
+      const starts = messages.filter(m => m.title === "Ride started").map(m => m.time);
+      const since = starts.length ? Math.max(...starts) - 60 : 0;
+      const sorted = [...points.values()].filter(p => p[0] >= since).sort((a, b) => a[0] - b[0]);
       line.setLatLngs(sorted.map(p => [p[1], p[2]]));
       if (sorted.length) {
         const last = sorted[sorted.length - 1];

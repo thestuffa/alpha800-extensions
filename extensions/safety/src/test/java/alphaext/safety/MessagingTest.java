@@ -93,6 +93,63 @@ public class MessagingTest {
     }
 
     @Test
+    public void outboxSendsAlertsFirstInTheirOrder() {
+        Outbox box = new Outbox();
+        Ntfy.Message started = new Ntfy.Message("t", "Ride started", "", Ntfy.LOW, null, null);
+        Ntfy.Message track = new Ntfy.Message("t-track", null, "{}", Ntfy.MIN, null, null);
+        Ntfy.Message crash = new Ntfy.Message("t", "Possible crash", "", Ntfy.URGENT, null, null);
+        Ntfy.Message ok = new Ntfy.Message("t", "I'm OK", "", Ntfy.HIGH, null, null);
+        Ntfy.Message again = new Ntfy.Message("t", "Bike moved", "", Ntfy.URGENT, null, null);
+        box.add(0, started);
+        box.add(0, track);
+        box.add(1, crash);
+        box.add(2, ok);
+        box.add(3, again);
+        for (Ntfy.Message expected : List.of(crash, ok, again, started, track)) {
+            assertSame(expected, box.next(4));
+            box.sent();
+        }
+        assertEquals(0, box.size());
+    }
+
+    @Test
+    public void fullOutboxDropsTrackingBeforeAlerts() {
+        Outbox box = new Outbox();
+        Ntfy.Message alert = new Ntfy.Message("t", "Possible crash", "", Ntfy.URGENT, null, null);
+        box.add(0, alert);
+        for (int i = 0; i < Outbox.MAX + 5; i++) box.add(i, new Ntfy.Message("t-track", null, "{}", Ntfy.MIN, null, null));
+        assertEquals(Outbox.MAX, box.size());
+        assertSame(alert, box.next(100));
+    }
+
+    @Test
+    public void outboxSurvivesSavingAndLoading() {
+        Outbox box = new Outbox();
+        int[] changes = {0};
+        box.onChange(() -> changes[0]++);
+        box.add(1_000, new Ntfy.Message("t", "Possible crash", "Line \"1\"\nLine 2", Ntfy.URGENT, "rotating_light",
+                "https://example.org/#t"));
+        box.add(2_000, Ntfy.positions("t", List.of(new Track.Point(1_800_000_000L, 64.7, -18.4))));
+        assertEquals(2, changes[0]);
+        Outbox loaded = new Outbox();
+        loaded.load(box.toJson());
+        assertEquals(2, loaded.size());
+        Ntfy.Message first = loaded.next(3_000);
+        assertEquals("Possible crash", first.title);
+        assertEquals("Line \"1\"\nLine 2", first.body);
+        assertEquals("https://example.org/#t", first.click);
+        loaded.sent();
+        Ntfy.Message second = loaded.next(3_000);
+        assertEquals("t-track", second.topic);
+        assertNull(second.title);
+        assertNull(loaded.next(3_000)); // one at a time
+        loaded.abandon();
+        assertSame(second, loaded.next(3_000));
+        loaded.load("not json");
+        assertEquals(1, loaded.size());
+    }
+
+    @Test
     public void alarmTriggersOnShakeOrTiltNotWhileSettling() {
         MotionAlarm alarm = new MotionAlarm();
         long t = 0;

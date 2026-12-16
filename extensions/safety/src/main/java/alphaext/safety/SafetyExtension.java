@@ -25,6 +25,7 @@ import com.xcadey.sdk.RideMetrics;
 import com.xcadey.sdk.RideState;
 import com.xcadey.sdk.RidingLocation;
 import com.xcadey.sdk.XcadeyExtension;
+import com.xcadey.sdk.XcadeySystem;
 
 import java.text.SimpleDateFormat;
 import java.util.Collections;
@@ -79,7 +80,7 @@ public final class SafetyExtension extends XcadeyExtension
 
     private final CrashDetector crash = new CrashDetector(CrashDetector.Sensitivity.MEDIUM);
     private final MotionAlarm alarm = new MotionAlarm();
-    private final Outbox outbox = new Outbox();
+    private Outbox outbox;
     private volatile HostLink link;
     private Handler main;
     private HandlerThread sensorThread;
@@ -120,6 +121,7 @@ public final class SafetyExtension extends XcadeyExtension
         sensorThread.start();
         sensorHandler = new Handler(sensorThread.getLooper());
         topic = Settings.topic(this);
+        outbox = SendJob.outbox(this);
         crash.setSensitivity(Settings.sensitivity(this));
         Settings.prefs(this).registerOnSharedPreferenceChangeListener(this);
         link = HostLink.acquire(this, SCOPES, true, this);
@@ -127,6 +129,12 @@ public final class SafetyExtension extends XcadeyExtension
 
     @Override
     public void onDestroy() {
+        // XCADEY stops running the extension when the ride ends, sometimes before saying so: a ride last seen
+        // paused by hand has ended.
+        stopping = true;
+        if (lastState == RideState.PAUSED_MANUALLY) finished(SystemClock.elapsedRealtime());
+        outbox.abandon();
+        SendJob.schedule(this);
         ticking = false;
         main.removeCallbacks(ticker);
         stopSensors();
@@ -211,16 +219,23 @@ public final class SafetyExtension extends XcadeyExtension
         if (to == RideState.IDLE) {
             handle(crash.cancel());
             alarm.disarm();
-            if (Settings.track(this) && track != null) {
-                flushTrack(now, true);
-                Track.Point last = track.latest();
-                send(new Ntfy.Message(topic, "Ride finished",
-                        last == null ? "Ride finished." : "Finished here: " + Ntfy.mapLink(last.lat, last.lon),
-                        Ntfy.LOW, "checkered_flag", last == null ? null : Ntfy.mapLink(last.lat, last.lon)));
-            }
+            finished(now);
             stopSensors();
         }
         refresh();
+    }
+
+    /** The rest of the track and "Ride finished", once. */
+    private void finished(long now) {
+        Track ended = track;
+        track = null;
+        if (ended == null || !Settings.track(this)) return;
+        List<Track.Point> rest = ended.due(Long.MAX_VALUE / 2, true);
+        if (rest != null) send(Ntfy.positions(topic, rest));
+        Track.Point last = ended.latest();
+        send(new Ntfy.Message(topic, "Ride finished",
+                last == null ? "Ride finished." : "Finished here: " + Ntfy.mapLink(last.lat, last.lon),
+                Ntfy.LOW, "checkered_flag", last == null ? null : Ntfy.mapLink(last.lat, last.lon)));
     }
 
     private void startTicking() {
@@ -241,7 +256,7 @@ public final class SafetyExtension extends XcadeyExtension
             beep(ALARM_TONES, ALARM_TIMES);
         }
         if (track != null && Settings.track(this) || urgent(now)) flushTrack(now, false);
-        pump(now);
+        ask();
         refresh();
         if (lastState == RideState.IDLE && outbox.size() == 0) ticking = false;
     }
@@ -275,7 +290,7 @@ public final class SafetyExtension extends XcadeyExtension
                 urgentUntil = now + URGENT_TRACKING_MS;
                 send(crashMessage());
                 writeFitEvent();
-                persistent("Alert sent to your contact", "Press I'm OK to tell them you're fine");
+                persistent("Alerting your contact", "Press I'm OK if you're fine");
                 beep(CRASH_TONES, CRASH_TIMES);
                 break;
             case CANCELLED:
@@ -287,7 +302,7 @@ public final class SafetyExtension extends XcadeyExtension
                 send(new Ntfy.Message(topic, "I'm OK", "False alarm: the rider is fine.", Ntfy.HIGH,
                         "white_check_mark", Settings.link(topic)));
                 clearAlert();
-                note("Told your contact you're OK", null);
+                note("I'm OK", "Telling your contact");
                 break;
             default:
                 break;
@@ -372,7 +387,7 @@ public final class SafetyExtension extends XcadeyExtension
         alarmUntil = now + ALARM_BEEPS_MS;
         urgentUntil = now + URGENT_TRACKING_MS;
         lastBeep = 0;
-        persistent("Bike moved", "Bike alarm: your contact was told");
+        persistent("Bike moved", "Alerting your contact");
         Track.Point last = track == null ? null : track.latest();
         String body = "Someone moved the bike."
                 + (last == null ? "" : "\nPosition: " + Ntfy.mapLink(last.lat, last.lon))
@@ -381,62 +396,112 @@ public final class SafetyExtension extends XcadeyExtension
         refresh();
     }
 
-    // Messages.
+    // Requests to the host. It runs one at a time for each extension and answers BUSY to the rest, so they all go
+    // through here, on the main thread: the alert first, then a beep, then a message.
 
-    private void send(Ntfy.Message message) {
-        outbox.add(SystemClock.elapsedRealtime(), message);
-        startTicking();
-        pump(SystemClock.elapsedRealtime());
+    /** A request to the host; calls {@code done} with its answer. */
+    private interface Request {
+        void run(XcadeySystem system, java.util.function.Consumer<OperationResult> done);
     }
 
-    private void pump(long now) {
+    private boolean asking;
+    /** Being destroyed: what's left goes to {@link SendJob}. */
+    private boolean stopping;
+    private Request alertRequest;
+    private String alertWhat;
+    private Request beepRequest;
+
+    private void send(Ntfy.Message message) {
+        outbox.add(System.currentTimeMillis(), message);
+        startTicking();
+        ask();
+    }
+
+    /** Starts the most important waiting request, if the host isn't answering another. */
+    private void ask() {
         HostLink current = link;
-        if (current == null || !current.ready()) return;
-        Ntfy.Message message = outbox.next(now);
+        if (stopping || asking || current == null || !current.ready()) return;
+        if (alertRequest != null) {
+            Request request = alertRequest;
+            String what = alertWhat;
+            alertRequest = null;
+            run(current, request, result -> {
+                Grants.result(this, Grant.ALERTS, result);
+                if (result.status() == OperationResult.Status.BUSY && alertRequest == null) {
+                    alertRequest = request; // nothing newer: try again
+                    alertWhat = what;
+                } else if (result.status() != OperationResult.Status.OK) {
+                    Log.w(TAG, what + ": " + result.status());
+                }
+            });
+            return;
+        }
+        if (beepRequest != null) {
+            Request request = beepRequest;
+            beepRequest = null;
+            run(current, request, result -> {
+                Grants.result(this, Grant.ALERTS, result);
+                if (result.status() != OperationResult.Status.OK) Log.w(TAG, "Beep: " + result.status());
+                // XCADEY answers this way while its Sound setting is off.
+                if (result.status() == OperationResult.Status.OK) Settings.setSoundOff(this, false);
+                else if (result.status() == OperationResult.Status.INVALID_STATE) Settings.setSoundOff(this, true);
+            });
+            return;
+        }
+        Ntfy.Message message = outbox.next(System.currentTimeMillis());
         if (message == null) return;
-        current.system().makeHttpRequest("POST", Ntfy.SERVER, JSON, message.json(), true, result -> {
-            Grants.result(this, Grant.NETWORK, result);
-            long at = SystemClock.elapsedRealtime();
-            int code = result.status() == OperationResult.Status.OK ? result.httpStatusCode() : 0;
-            if (code >= 200 && code < 300) {
-                outbox.sent();
-                lastSent = System.currentTimeMillis();
-                Log.i(TAG, "Sent \"" + message.title + "\" via " + result.httpTransport());
-                pump(at);
-            } else {
-                outbox.failed(at);
-                Log.w(TAG, "Not sent: " + result.status() + " " + code);
-            }
-            refresh();
+        // Not waiting for a connection: offline it fails at once and the alerts aren't held up; the outbox retries.
+        run(current, (system, done) -> system.makeHttpRequest("POST", Ntfy.SERVER, JSON, message.json(), false,
+                done::accept), result -> {
+                    Grants.result(this, Grant.NETWORK, result);
+                    long at = System.currentTimeMillis();
+                    int code = result.status() == OperationResult.Status.OK ? result.httpStatusCode() : 0;
+                    if (code >= 200 && code < 300) {
+                        outbox.sent();
+                        lastSent = System.currentTimeMillis();
+                        Log.i(TAG, "Sent " + (message.title == null ? "positions" : "\"" + message.title + "\"") + " via "
+                                + result.httpTransport());
+                    } else {
+                        outbox.failed(at);
+                        Log.w(TAG, "Not sent: " + result.status() + " " + code);
+                    }
+                    refresh();
+                });
+    }
+
+    private void run(HostLink current, Request request, java.util.function.Consumer<OperationResult> then) {
+        asking = true;
+        request.run(current.system(), result -> {
+            asking = false;
+            then.accept(result);
+            ask();
         });
     }
 
-    // Alerts and beeps.
+    /** The alert to show; replaces one not shown yet. */
+    private void alert(String what, Request request) {
+        alertRequest = request;
+        alertWhat = what;
+        ask();
+    }
 
     private void persistent(String title, String detail) {
-        HostLink current = link;
-        if (current == null || !current.ready()) return;
-        current.system().showRideAlert(ExtensionRideAlert.untilDismissed(ALERT, title, detail, null, 0xFFFFFFFF,
-                0xFFC62828), result -> Grants.result(this, Grant.ALERTS, result));
+        alert("Alert " + title, (system, done) -> system.showRideAlert(ExtensionRideAlert.untilDismissed(ALERT, title,
+                detail, null, 0xFFFFFFFF, 0xFFC62828), done::accept));
     }
 
     private void note(String title, String detail) {
-        HostLink current = link;
-        if (current == null || !current.ready()) return;
-        current.system().showRideAlert(ALERT, title, detail == null ? "" : detail, NOTE_MS,
-                result -> Grants.result(this, Grant.ALERTS, result));
+        alert("Note " + title, (system, done) -> system.showRideAlert(ALERT, title, detail == null ? "" : detail,
+                NOTE_MS, done::accept));
     }
 
     private void clearAlert() {
-        HostLink current = link;
-        if (current == null || !current.ready()) return;
-        current.system().clearRideAlert(ALERT, result -> {});
+        alert("Clear", (system, done) -> system.clearRideAlert(ALERT, done::accept));
     }
 
     private void beep(int[] tones, int[] times) {
-        HostLink current = link;
-        if (current == null || !current.ready()) return;
-        current.system().playBeepPattern(tones, times, result -> Grants.result(this, Grant.ALERTS, result));
+        beepRequest = (system, done) -> system.playBeepPattern(tones, times, done::accept);
+        ask();
     }
 
     // Accelerometer.
@@ -489,7 +554,7 @@ public final class SafetyExtension extends XcadeyExtension
             default:
                 break;
         }
-        if (now < alarmUntil) return new Status("Bike moved", "Contact told", 2);
+        if (now < alarmUntil) return new Status("Bike moved", "Alerting your contact", 2);
         if (alarm.armed()) return new Status("Bike alarm on", "Press again to turn off", 1);
         if (current.access(ConfigurationListener.Scope.RIDING_LOCATION) == ConfigurationListener.Access.DENIED) {
             return new Status("No location", "Allow ride location", 1);

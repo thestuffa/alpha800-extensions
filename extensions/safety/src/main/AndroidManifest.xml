@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only to send what's left after the ride; during it, messages go through XCADEY. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -23,5 +26,10 @@
                 android:name="com.xcadey.sdk.EXTENSION_INFO"
                 android:resource="@xml/extension_info" />
         </service>
+
+        <service
+            android:name=".SendJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

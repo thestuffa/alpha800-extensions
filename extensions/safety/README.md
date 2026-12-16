@@ -47,7 +47,11 @@ screen.
 ## Limits
 
 - It is no substitute for a dedicated emergency device: no SMS or calls, and messages need Wi-Fi or the phone
-  link. Without a connection they are sent when one comes back.
+  link. Without a connection they wait, alerts first, and are sent when one comes back, also after the ride.
+- With XCADEY's **Auto turn off Wi-Fi** on, XCADEY turns Wi-Fi off when a ride starts, so during the
+  ride messages only go out through the phone link (XCADEY Connect). Without it, they are sent when Wi-Fi comes
+  back on after the ride.
+- The countdown beeps only with **Settings → System → Sound** on; the screen says so when it's off.
 - ntfy.sh keeps messages for 12 hours and limits how many an anonymous sender may send per day; tracking is
   sent in batches to stay well under it.
 - Crash detection uses the bike computer's accelerometer, so it detects the bike crashing, not the rider: a
@@ -60,7 +64,11 @@ screen.
 - A tip-over is the bike lying more than 55° off how it stood while riding, within 20 s of moving, for 5 s.
 - The bike alarm waits 3 s after you press it, then compares with how the bike stood: 5 shakes within a
   second, or tilting it more than 12°, sound it. Again at most once a minute.
+- Messages wait in a file. During the ride they go through XCADEY; what's left when XCADEY stops the
+  extension after the ride is sent by the app itself (Android's job scheduler, with the `INTERNET` permission)
+  once the bike computer is online, unless *network* is switched off for the extension.
 - The tracking page (`installer/track/`) reads the messages straight from ntfy.sh in the browser. The link's
-  topic is after the `#`, which browsers don't send to the page's server.
+  topic is after the `#`, which browsers don't send to the page's server. It shows the latest ride, and an alert
+  until "I'm OK", a new ride or the end of the ride.
 - Map on the tracking page: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, drawn with
   [Leaflet](https://leafletjs.com). QR codes by [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library) (MIT).
