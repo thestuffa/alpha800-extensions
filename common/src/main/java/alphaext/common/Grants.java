@@ -91,22 +91,38 @@ public final class Grants {
         }
     }
 
-    /** Checks alerts and map controls with calls that change nothing. Main thread, host ready. */
+    /**
+     * Checks alerts and map controls with calls that change nothing, one after the other (the host answers BUSY
+     * to a second call while the first is running). Main thread, host ready.
+     */
     public static void check(Context context, HostLink link, List<Grant> needed, Runnable done) {
         Context app = context.getApplicationContext();
         XcadeySystem system = link.system();
+        Runnable map = () -> {
+            if (!needed.contains(Grant.MAP)) return;
+            system.updateMapOverlays(Collections.singletonList(MapOverlayChange.remove("alphaext-check")), result -> {
+                checked(app, Grant.MAP, result);
+                done.run();
+            });
+        };
         if (needed.contains(Grant.ALERTS)) {
             system.clearRideAlert("alphaext-check", result -> {
-                result(app, Grant.ALERTS, result);
+                checked(app, Grant.ALERTS, result);
                 done.run();
+                map.run();
             });
+        } else {
+            map.run();
         }
-        if (needed.contains(Grant.MAP)) {
-            system.updateMapOverlays(Collections.singletonList(MapOverlayChange.remove("alphaext-check")), result -> {
-                result(app, Grant.MAP, result);
-                done.run();
-            });
-        }
+    }
+
+    /**
+     * Records a check call's answer. The host checks the switch before the ride state, so INVALID_STATE (outside a
+     * ride) also means the switch is on. Without this, an old DENIED would stay until the next ride.
+     */
+    static void checked(Context context, Grant grant, OperationResult result) {
+        if (result.status() == OperationResult.Status.INVALID_STATE) set(context, grant, true);
+        else result(context, grant, result);
     }
 
     private static SharedPreferences prefs(Context context) {

@@ -92,7 +92,11 @@ public final class ClimbsExtension extends XcadeyExtension implements HostLink.O
 
     private void update(boolean force) {
         long now = SystemClock.elapsedRealtime();
-        if (!force && now - updatedAt < UPDATE_MS) return;
+        // Only location updates are throttled: they come every second. Without a location nothing else may follow
+        // a change (connected, ride started), so it must show at once.
+        HostLink current = link;
+        boolean moving = current != null && current.ready() && current.location() != null;
+        if (!force && moving && now - updatedAt < UPDATE_MS) return;
         updatedAt = now;
         result = compute(link);
     }

@@ -93,16 +93,22 @@ function start() {
   async function refresh() {
     try {
       const [track, messages] = await Promise.all([poll(topic + "-track"), poll(topic)]);
+      let rideStart = 0;
       for (const m of track) {
         let body;
         try { body = JSON.parse(m.message); } catch (e) { continue; }
+        if (Number.isFinite(body.s)) rideStart = Math.max(rideStart, body.s);
         for (const p of body.p || []) {
           if (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) points.set(p[0], p);
         }
       }
-      // Only the latest ride: positions from when it started.
-      const starts = messages.filter(m => m.title === "Ride started").map(m => m.time);
-      const since = starts.length ? Math.max(...starts) - 60 : 0;
+      // Only the latest ride: positions from when it started. The positions say when (a "Ride started" sent
+      // again after the ride would arrive late); older versions only sent the message.
+      if (!rideStart) {
+        const starts = messages.filter(m => m.title === "Ride started").map(m => m.time);
+        rideStart = starts.length ? Math.max(...starts) : 0;
+      }
+      const since = rideStart ? rideStart - 60 : 0;
       const sorted = [...points.values()].filter(p => p[0] >= since).sort((a, b) => a[0] - b[0]);
       line.setLatLngs(sorted.map(p => [p[1], p[2]]));
       if (sorted.length) {
@@ -113,13 +119,13 @@ function start() {
           fitted = true;
         }
       }
-      show(sorted, messages);
+      show(sorted, messages, rideStart);
     } catch (e) {
       $("state").textContent = "Can't reach ntfy.sh right now; trying again.";
     }
   }
 
-  function show(sorted, messages) {
+  function show(sorted, messages, rideStart) {
     const last = sorted.length ? sorted[sorted.length - 1][0] : null;
     const latest = messages.length ? messages[messages.length - 1] : null;
     let state;
@@ -131,7 +137,9 @@ function start() {
     let alert = null;
     for (const m of messages) {
       if (m.priority === 5) alert = m;
-      else if (alert && m.time > alert.time && ["I'm OK", "Ride started", "Ride finished"].includes(m.title)) alert = null;
+      else if (alert && m.time > alert.time && ["I'm OK", "Ride finished"].includes(m.title)) alert = null;
+      // A new ride, not a "Ride started" for the same ride that arrived late.
+      else if (alert && m.title === "Ride started" && Math.min(m.time, rideStart || m.time) > alert.time) alert = null;
     }
     $("alert").classList.toggle("on", !!alert);
     if (alert) {

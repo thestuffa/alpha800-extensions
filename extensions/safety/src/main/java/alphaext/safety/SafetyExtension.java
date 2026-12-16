@@ -203,7 +203,7 @@ public final class SafetyExtension extends XcadeyExtension
         long now = SystemClock.elapsedRealtime();
         Log.i(TAG, "Ride " + from + " -> " + to);
         if (from == RideState.IDLE) {
-            track = new Track(now);
+            track = new Track(now, System.currentTimeMillis() / 1000);
             startSensors();
             startTicking();
             if (Settings.track(this)) {
@@ -231,7 +231,7 @@ public final class SafetyExtension extends XcadeyExtension
         track = null;
         if (ended == null || !Settings.track(this)) return;
         List<Track.Point> rest = ended.due(Long.MAX_VALUE / 2, true);
-        if (rest != null) send(Ntfy.positions(topic, rest));
+        if (rest != null) send(Ntfy.positions(topic, ended.rideStart(), rest));
         Track.Point last = ended.latest();
         send(new Ntfy.Message(topic, "Ride finished",
                 last == null ? "Ride finished." : "Finished here: " + Ntfy.mapLink(last.lat, last.lon),
@@ -270,7 +270,10 @@ public final class SafetyExtension extends XcadeyExtension
         List<Track.Point> batch = track.due(all ? Long.MAX_VALUE / 2 : now, urgent(now));
         if (batch == null) return;
         track.sent(now, batch);
-        send(Ntfy.positions(topic, batch));
+        RideMetrics metrics = link == null ? null : link.metrics();
+        Double elapsed = metrics == null ? null : metrics.get(RideMetrics.Metric.TOTAL_ELAPSED_SECONDS);
+        if (elapsed != null) track.startedBy(System.currentTimeMillis() / 1000 - Math.round(elapsed));
+        send(Ntfy.positions(topic, track.rideStart(), batch));
     }
 
     private void handle(CrashDetector.Event event) {
