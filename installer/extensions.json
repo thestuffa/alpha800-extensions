@@ -13,6 +13,8 @@
     { "name": "E-bike Range", "package": "alphaext.range", "apk": "apk/alpha800-range.apk",
       "description": "E-bike battery at the end of your course, and the range left." },
     { "name": "Climbs Ahead", "package": "alphaext.climbs", "apk": "apk/alpha800-climbs.apk",
-      "description": "The next climb on the road ahead, also without a course." }
+      "description": "The next climb on the road ahead, also without a course." },
+    { "name": "Ride Safety", "package": "alphaext.safety", "apk": "apk/alpha800-safety.apk",
+      "description": "Crash alerts, live tracking and a bike alarm for someone you trust." }
   ]
 }
