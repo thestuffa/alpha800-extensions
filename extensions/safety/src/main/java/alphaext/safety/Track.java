@@ -35,8 +35,20 @@ final class Track {
     private long sentAt;
     private Point latest;
 
-    Track(long now) {
+    private long rideStart;
+
+    /** now: elapsed-realtime ms; rideStart: the ride's start, epoch seconds. */
+    Track(long now, long rideStart) {
         sentAt = now;
+        this.rideStart = rideStart;
+    }
+
+    /** The ride's start in epoch seconds. */
+    synchronized long rideStart() { return rideStart; }
+
+    /** An earlier start learned from the ride's elapsed time, after this service restarted during a ride. */
+    synchronized void startedBy(long epochSeconds) {
+        if (epochSeconds > 0 && epochSeconds < rideStart) rideStart = epochSeconds;
     }
 
     /** The newest position seen, kept or not. */

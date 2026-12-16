@@ -58,6 +58,9 @@ public final class DynamicsExtension extends XcadeyExtension implements HostLink
 
     /** One ride's numbers, shared with the settings screen in the same process. */
     static final RideDynamics RIDE = new RideDynamics();
+
+    /** Set when riding starts: saved totals are restored or dropped once the ride's time is known. */
+    private boolean restorePending;
     /** Accelerometer readings in the last full second, for the status screen. */
     static volatile int samplesPerSecond;
     static volatile String lastAlert = "none yet";
@@ -128,17 +131,24 @@ public final class DynamicsExtension extends XcadeyExtension implements HostLink
             // ride. Starting to ride is either a new ride or this service restarting during one.
             boolean wasRiding = lastState != null && lastState != RideState.IDLE;
             if (state == RideState.IDLE) {
+                restorePending = false;
                 if (wasRiding) {
                     RIDE.reset();
                     prefs(this).edit().remove("ride").apply();
                 }
             } else if (!wasRiding) {
-                restore(link);
+                // A new ride, or this service restarting during one: decide once the ride's time is known.
+                RIDE.reset();
+                restorePending = true;
             }
             if (state == RideState.RECORDING) startSensors(); else stopSensors();
             main.removeCallbacks(periodic);
             if (state != RideState.IDLE) main.postDelayed(periodic, SAVE_MILLIS);
             lastState = state;
+        }
+        if (restorePending && rideSeconds(link) != null) {
+            restorePending = false;
+            restore(link);
         }
         RidingLocation location = link.location();
         if (location != null) {
@@ -264,6 +274,7 @@ public final class DynamicsExtension extends XcadeyExtension implements HostLink
     }
 
     private void save() {
+        if (restorePending) return; // would overwrite the totals this ride may still pick up
         Double elapsed = rideSeconds(link);
         prefs(this).edit().putString("ride", RIDE.save()).putLong("savedAt", System.currentTimeMillis())
                 .putFloat("rideSeconds", elapsed == null ? -1 : elapsed.floatValue()).apply();
@@ -275,21 +286,25 @@ public final class DynamicsExtension extends XcadeyExtension implements HostLink
         return metrics == null ? null : metrics.get(RideMetrics.Metric.TOTAL_ELAPSED_SECONDS);
     }
 
-    /**
-     * Picks up saved totals after a restart during a ride. They belong to this ride if they were saved recently
-     * and, when both times are known, not later into a ride than this one is now.
-     */
+    /** Picks up saved totals after a restart during a ride. Called once the ride's time is known. */
     private void restore(HostLink link) {
         SharedPreferences prefs = prefs(this);
         long age = System.currentTimeMillis() - prefs.getLong("savedAt", 0);
         float saved = prefs.getFloat("rideSeconds", -1);
         Double now = rideSeconds(link);
-        boolean sameRide = age >= 0 && age < RESTORE_MILLIS && (saved < 0 || now == null || saved <= now + 5);
-        if (sameRide && RIDE.restore(prefs.getString("ride", null))) {
+        if (now != null && sameRide(age, saved, now) && RIDE.restore(prefs.getString("ride", null))) {
             Log.i(TAG, "Restored this ride's totals");
         } else {
             RIDE.reset();
         }
+    }
+
+    /**
+     * Saved totals belong to this ride if they were saved recently, at a ride time this ride has already reached.
+     * A ride that ended, even one the rider deleted, was saved further into its ride than a new one is.
+     */
+    static boolean sameRide(long ageMillis, float savedSeconds, double nowSeconds) {
+        return ageMillis >= 0 && ageMillis < RESTORE_MILLIS && savedSeconds >= 0 && savedSeconds <= nowSeconds + 5;
     }
 
     static SharedPreferences prefs(Context context) {

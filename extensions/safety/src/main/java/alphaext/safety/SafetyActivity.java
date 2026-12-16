@@ -136,6 +136,9 @@ public final class SafetyActivity extends Activity implements HostLink.Observer 
             Toast.makeText(this, "XCADEY isn't connected", Toast.LENGTH_SHORT).show();
             return;
         }
+        // The answer takes a few seconds through XCADEY, so say something at once.
+        Toast sending = Toast.makeText(this, "Sending…", Toast.LENGTH_LONG);
+        sending.show();
         String topic = Settings.topic(this);
         Ntfy.Message message = new Ntfy.Message(topic, "Test from Ride Safety",
                 "This is where crash alerts will arrive.", Ntfy.HIGH, "wave", Settings.link(topic));
@@ -147,6 +150,7 @@ public final class SafetyActivity extends Activity implements HostLink.Observer 
                             : result.status() == OperationResult.Status.OK ? "Not sent: HTTP " + code
                             : "Not sent: " + result.status().name().toLowerCase(java.util.Locale.ROOT)
                                     .replace('_', ' ');
+                    sending.cancel();
                     Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
                     render();
                 });

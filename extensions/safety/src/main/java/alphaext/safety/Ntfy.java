@@ -71,9 +71,12 @@ final class Ntfy {
         }
     }
 
-    /** A batch of positions for the tracking page: {"v":1,"p":[[epoch seconds, lat, lon], ...]}. */
-    static Message positions(String topic, List<Track.Point> points) {
-        StringBuilder body = new StringBuilder("{\"v\":1,\"p\":[");
+    /**
+     * A batch of positions for the tracking page: {"v":1,"s":ride start,"p":[[epoch seconds, lat, lon], ...]}, times
+     * in epoch seconds. The ride's start comes with every batch because "Ride started" can reach ntfy late.
+     */
+    static Message positions(String topic, long rideStart, List<Track.Point> points) {
+        StringBuilder body = new StringBuilder("{\"v\":1,\"s\":" + rideStart + ",\"p\":[");
         for (int i = 0; i < points.size(); i++) {
             Track.Point p = points.get(i);
             if (i > 0) body.append(',');

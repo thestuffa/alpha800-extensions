@@ -1,6 +1,7 @@
 package alphaext.dynamics;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -168,5 +169,16 @@ public class DynamicsTest {
         assertNotNull(restarted.lastJump);
         assertEquals(ride.lastJump.distanceMeters(), restarted.lastJump.distanceMeters(), 1e-3);
         assertNull(new RideDynamics().restore("2,garbage") ? "" : null);
+    }
+
+    @Test
+    public void savedTotalsOnlyComeBackToTheSameRide() {
+        // The service restarted 10 minutes into a ride, saved 15 s earlier.
+        assertTrue(DynamicsExtension.sameRide(15_000, 590, 600));
+        // A ride that ended (or was deleted) 2 minutes after 150 s of riding; the new ride is 1 s in.
+        assertFalse(DynamicsExtension.sameRide(120_000, 150, 1));
+        // Saved without a ride time, or too long ago.
+        assertFalse(DynamicsExtension.sameRide(15_000, -1, 600));
+        assertFalse(DynamicsExtension.sameRide(31 * 60_000, 590, 2_400));
     }
 }

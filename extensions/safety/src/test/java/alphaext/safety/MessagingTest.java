@@ -41,18 +41,19 @@ public class MessagingTest {
 
     @Test
     public void positionsBatch() throws Exception {
-        Ntfy.Message m = Ntfy.positions("ride-abc12345",
+        Ntfy.Message m = Ntfy.positions("ride-abc12345", 1_799_999_000L,
                 List.of(new Track.Point(1_800_000_000L, 46.512345, 11.854321), new Track.Point(1_800_000_030L, 46.5, 11.9)));
         assertEquals("ride-abc12345-track", m.topic);
         assertEquals(Ntfy.MIN, m.priority);
         JSONObject body = new JSONObject(m.body);
         assertEquals(2, body.getJSONArray("p").length());
         assertEquals(46.51235, body.getJSONArray("p").getJSONArray(0).getDouble(1), 1e-9);
+        assertEquals(1_799_999_000L, body.getLong("s"));
     }
 
     @Test
     public void trackKeepsAPointEvery30sOr150mAndBatches() {
-        Track track = new Track(0);
+        Track track = new Track(0, 1_800_000_000L);
         double lat = 46.5;
         for (long t = 0; t <= 170_000; t += 5_000) {
             track.add(t, t / 1000, lat, 11.9); // standing still
@@ -129,7 +130,7 @@ public class MessagingTest {
         box.onChange(() -> changes[0]++);
         box.add(1_000, new Ntfy.Message("t", "Possible crash", "Line \"1\"\nLine 2", Ntfy.URGENT, "rotating_light",
                 "https://example.org/#t"));
-        box.add(2_000, Ntfy.positions("t", List.of(new Track.Point(1_800_000_000L, 64.7, -18.4))));
+        box.add(2_000, Ntfy.positions("t", 1_800_000_000L, List.of(new Track.Point(1_800_000_000L, 64.7, -18.4))));
         assertEquals(2, changes[0]);
         Outbox loaded = new Outbox();
         loaded.load(box.toJson());
@@ -167,5 +168,14 @@ public class MessagingTest {
         assertTrue(tilted);
         alarm.disarm();
         assertFalse(alarm.accel(t, 9, 9, 9));
+    }
+
+    @Test
+    public void rideStartOnlyMovesEarlier() {
+        Track track = new Track(0, 1_800_000_600L);
+        track.startedBy(1_800_000_000L); // restarted during the ride: XCADEY says 10 min in
+        assertEquals(1_800_000_000L, track.rideStart());
+        track.startedBy(1_800_000_300L);
+        assertEquals(1_800_000_000L, track.rideStart());
     }
 }
