@@ -13,6 +13,7 @@ Each extension is its own app, so install only the ones you want.
 | [**Headwind**](extensions/headwind) | Where the wind blows relative to your direction of travel, plus wind speed, gusts, air temperature, and a rain forecast with an alert before it rains. |
 | [**Service Tracker**](extensions/service) | Ride hours per bike and service reminders when a ride starts: fork, shock, brake pads, chain, sealant. |
 | [**E-bike Range**](extensions/range) | E-bike battery at the end of your course, and the distance and climbing it has left, learned from how you ride. |
+| [**Ride Safety**](extensions/safety) | Crash alerts with a countdown, live tracking and a bike alarm, sent to someone you trust through ntfy. |
 
 <img src="extensions/trails/docs/map.png" width="200" alt="MTB Trails on the ride map">
 

@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 rm -rf "$out"
 mkdir -p "$out/apk"
 cp installer/index.html installer/app.js installer/adb.js installer/extensions.json "$out/"
+cp -r installer/track "$out/"
 
 tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 work=$(mktemp -d)

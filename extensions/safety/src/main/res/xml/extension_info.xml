@@ -1,0 +1,8 @@
+<xcadey-extension id="ride-safety" fitFile="true">
+    <data-field id="safety" label="Ride Safety" graphical="true"
+        description="Crash alert countdown, live tracking and bike alarm status"
+        icon="@android:drawable/ic_dialog_alert"
+        inputs="speedMetersPerSecond" />
+    <bonus-action id="im-ok" label="I'm OK" />
+    <bonus-action id="bike-alarm" label="Bike alarm" />
+</xcadey-extension>
