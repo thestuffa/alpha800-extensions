@@ -55,6 +55,8 @@ public final class SafetyExtension extends XcadeyExtension
     private static final long BEEP_EVERY_MS = 5_000;
     private static final long ALARM_BEEPS_MS = 30_000;
     private static final long URGENT_TRACKING_MS = 15 * 60_000;
+    private static final double JOINED_LATE_S = 60;
+    private static final long START_WAIT_MS = 10_000;
     private static final Map<String, String> JSON = Collections.singletonMap("Content-Type", "application/json");
     private static final FitField FIT_CRASH = new FitField(0, FitField.Type.FLOAT32, "crash_alert_g", "g");
     private static final int[] CRASH_TONES = {2800, 0, 2800, 0, 2800};
@@ -89,6 +91,8 @@ public final class SafetyExtension extends XcadeyExtension
     private boolean listening;
     private Track track;
     private RideState lastState = RideState.IDLE;
+    /** When a ride start waits to be announced (elapsed realtime), or -1. */
+    private long startPendingSince = -1;
     private long lastSpeedSample;
     private long lastBeep;
     private long alarmUntil;
@@ -175,6 +179,9 @@ public final class SafetyExtension extends XcadeyExtension
         }
         if (state == RideState.IDLE) return;
         long now = SystemClock.elapsedRealtime();
+        Double elapsed = elapsedSeconds(link);
+        if (track != null && elapsed != null) track.startedBy(System.currentTimeMillis() / 1000 - Math.round(elapsed));
+        announceStart(elapsed, now);
         RidingLocation location = link.location();
         if (location != null && track != null) {
             track.add(now, System.currentTimeMillis() / 1000, location.coordinate().latitude(),
@@ -199,6 +206,28 @@ public final class SafetyExtension extends XcadeyExtension
         handle(crash.speed(now, speed));
     }
 
+    /**
+     * Sends "Ride started" once the ride's time is known, or after {@link #START_WAIT_MS} without it. A restarted
+     * extension (Android stopped it, or an update) joins a ride the contact already knows of, and says nothing.
+     */
+    private void announceStart(Double elapsed, long now) {
+        if (startPendingSince < 0 || elapsed == null && now - startPendingSince < START_WAIT_MS) return;
+        startPendingSince = -1;
+        if (joinedLate(elapsed)) return;
+        send(new Ntfy.Message(topic, "Ride started", "Follow live: " + Settings.link(topic), Ntfy.LOW,
+                "bike", Settings.link(topic)));
+    }
+
+    private static Double elapsedSeconds(HostLink link) {
+        RideMetrics metrics = link == null ? null : link.metrics();
+        return metrics == null ? null : metrics.get(RideMetrics.Metric.TOTAL_ELAPSED_SECONDS);
+    }
+
+    /** True when the ride was already this old as the extension saw it start: it isn't a new ride. */
+    static boolean joinedLate(Double elapsedSeconds) {
+        return elapsedSeconds != null && elapsedSeconds > JOINED_LATE_S;
+    }
+
     private void changedState(RideState from, RideState to) {
         long now = SystemClock.elapsedRealtime();
         Log.i(TAG, "Ride " + from + " -> " + to);
@@ -206,10 +235,7 @@ public final class SafetyExtension extends XcadeyExtension
             track = new Track(now, System.currentTimeMillis() / 1000);
             startSensors();
             startTicking();
-            if (Settings.track(this)) {
-                send(new Ntfy.Message(topic, "Ride started", "Follow live: " + Settings.link(topic), Ntfy.LOW,
-                        "bike", Settings.link(topic)));
-            }
+            if (Settings.track(this)) startPendingSince = now;
         }
         if (to == RideState.PAUSED_MANUALLY) handle(crash.cancel());
         if (from == RideState.PAUSED_MANUALLY && to == RideState.RECORDING && alarm.armed()) {
@@ -217,6 +243,7 @@ public final class SafetyExtension extends XcadeyExtension
             note("Bike alarm off", null);
         }
         if (to == RideState.IDLE) {
+            startPendingSince = -1;
             handle(crash.cancel());
             alarm.disarm();
             finished(now);
@@ -255,6 +282,7 @@ public final class SafetyExtension extends XcadeyExtension
             lastBeep = now;
             beep(ALARM_TONES, ALARM_TIMES);
         }
+        if (lastState != RideState.IDLE) announceStart(elapsedSeconds(link), now);
         if (track != null && Settings.track(this) || urgent(now)) flushTrack(now, false);
         ask();
         refresh();
@@ -270,8 +298,7 @@ public final class SafetyExtension extends XcadeyExtension
         List<Track.Point> batch = track.due(all ? Long.MAX_VALUE / 2 : now, urgent(now));
         if (batch == null) return;
         track.sent(now, batch);
-        RideMetrics metrics = link == null ? null : link.metrics();
-        Double elapsed = metrics == null ? null : metrics.get(RideMetrics.Metric.TOTAL_ELAPSED_SECONDS);
+        Double elapsed = elapsedSeconds(link);
         if (elapsed != null) track.startedBy(System.currentTimeMillis() / 1000 - Math.round(elapsed));
         send(Ntfy.positions(topic, track.rideStart(), batch));
     }
@@ -579,7 +606,7 @@ public final class SafetyExtension extends XcadeyExtension
     protected FieldValue evaluateField(String fieldId, RideMetrics metrics, FieldViewConfig config) {
         if (!"safety".equals(fieldId)) return null;
         int width = FieldCanvas.width(config), height = FieldCanvas.height(config);
-        FieldTheme theme = FieldTheme.current(this, null, null);
+        FieldTheme theme = FieldTheme.current(this, link);
         Status shown = config.isPreview() ? new Status("Live tracking", "Sent 2 min ago", 0) : status;
         return FieldValue.graphic(SafetyField.views(this, shown, width, height, theme));
     }

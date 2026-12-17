@@ -178,4 +178,11 @@ public class MessagingTest {
         track.startedBy(1_800_000_300L);
         assertEquals(1_800_000_000L, track.rideStart());
     }
+
+    @Test
+    public void aRestartedExtensionDoesNotAnnounceTheRideAgain() {
+        assertFalse(SafetyExtension.joinedLate(null));
+        assertFalse(SafetyExtension.joinedLate(3.0));
+        assertTrue(SafetyExtension.joinedLate(400.0));
+    }
 }

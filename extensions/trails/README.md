@@ -17,7 +17,7 @@ OpenStreetMap, or both. APK: `alpha800-trails`.
   - Off trail: the nearest trail within 500 m and how far it is.
 - **Trails on the map:** graded trails within 1.5 km of you, coloured by difficulty. Trail files and IMBA ratings:
   easy green, intermediate blue, difficult and extreme black. OpenStreetMap's MTB scale: S0 green, S1 blue,
-  S2 red, S3 black, S4–S6 purple. Black is light grey on the night map. Up to 120 lines at a time. The trail
+  S2 red, S3 black, S4–S6 purple. Black is light grey on the night map. The 16 nearest lines at a time (XCADEY's limit). The trail
   you're riding is drawn wider (in grey if it has no grade). With newer XCADEY apps, all of them at every zoom:
   see [Map layer](#map-layer).
 - **Trail alert:** after about 4 s on a named trail, a short alert with a difficulty dot and the name:
@@ -117,7 +117,7 @@ Pass these with `-P` on the Gradle command line:
 | --- | --- | --- |
 | `trailTilesUrl` | `https://thestuffa.github.io/trail-tiles/v1/` | Another tile server, e.g. a local one through `adb reverse`. |
 | `trailRadiusM` | `1500` | How far around the rider trails are loaded and drawn. |
-| `trailMaxLines` | `120` | Most lines sent to the map. |
+| `trailMaxLines` | `16` | Most lines sent to the map. XCADEY refuses more than 16 per extension. |
 | `trailTestPosition` | unset | `lat,lon,heading`: act as if the rider were there, from the start of a ride even without a GPS fix. Used for the screenshots above. Debug builds log the matched trail and map lines under the `TrailsMap` tag. |
 
 Debug builds also have a network probe: `adb shell am start -n alphaext.trails/.TrailsActivity --es probe <url>`

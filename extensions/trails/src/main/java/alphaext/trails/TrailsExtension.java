@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +34,10 @@ public final class TrailsExtension extends XcadeyExtension
             ConfigurationListener.Scope.RIDE_ROUTE, ConfigurationListener.Scope.RIDER_PROFILE);
     /** Map lines are drawn for graded trails this close to the rider. */
     static final double MAP_RADIUS_M = BuildConfig.RADIUS_M;
-    /** Lines published at most; the host's per-extension overlay cap isn't documented. */
+    /**
+     * Lines published at most, nearest first. XCADEY keeps 16 overlays per extension (48 in all) and answers "busy"
+     * to a batch that would go over, which the emitter doesn't report: more lines would leave random ones drawn.
+     */
     static final int MAX_MAP_LINES = BuildConfig.MAX_LINES;
     private static final double MAP_REFRESH_M = 200;
     private static final float LINE_WIDTH_DP = 4;
@@ -336,7 +340,7 @@ public final class TrailsExtension extends XcadeyExtension
         mapLon = lon;
         mapDirty = false;
 
-        Map<String, MapOverlayChange> wanted = new HashMap<>();
+        Map<String, MapOverlayChange> wanted = new LinkedHashMap<>();
         Map<String, String> styles = new HashMap<>();
         for (MapLines.Line line : MapLines.around(store.trailsNear(lat, lon, MAP_RADIUS_M), lat, lon,
                 MAP_RADIUS_M, MAX_MAP_LINES, riding)) {
