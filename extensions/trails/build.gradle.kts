@@ -19,7 +19,7 @@ android {
         // How far around the rider trails are loaded and drawn. Larger values are for testing only.
         val radius = providers.gradleProperty("trailRadiusM").getOrElse("1500")
         buildConfigField("double", "RADIUS_M", radius)
-        buildConfigField("int", "MAX_LINES", providers.gradleProperty("trailMaxLines").getOrElse("120"))
+        buildConfigField("int", "MAX_LINES", providers.gradleProperty("trailMaxLines").getOrElse("16"))
         // Testing and screenshots only: "lat,lon,heading" makes the extension act as if the rider were there.
         val test = providers.gradleProperty("trailTestPosition").getOrElse("Double.NaN,Double.NaN,Double.NaN").split(",")
         buildConfigField("double", "TEST_LAT", test[0])

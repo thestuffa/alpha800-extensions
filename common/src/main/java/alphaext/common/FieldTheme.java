@@ -71,6 +71,13 @@ public final class FieldTheme {
         return isNight(lat, lon, System.currentTimeMillis()) ? DARK : LIGHT;
     }
 
+    /** The theme for a field drawn with a host connection: at the rider's position when the host has one. */
+    public static FieldTheme current(Context context, HostLink link) {
+        com.xcadey.sdk.RidingLocation location = link == null ? null : link.location();
+        if (location == null) return current(context, null, null);
+        return current(context, location.coordinate().latitude(), location.coordinate().longitude());
+    }
+
     /** Keeps the rider's position, rounded to about 1 km, for AUTO before the next fix. Stays on the device. */
     public static void remember(Context context, double lat, double lon) {
         SharedPreferences prefs = prefs(context);

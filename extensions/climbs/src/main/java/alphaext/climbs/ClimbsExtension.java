@@ -30,6 +30,9 @@ public final class ClimbsExtension extends XcadeyExtension implements HostLink.O
             ConfigurationListener.Scope.RIDER_PROFILE);
     static final double LOOKAHEAD_M = 5_000;
     private static final long UPDATE_MS = 1_000;
+    private static final long KEEP_MS = 30_000;
+    /** When a result last came from a position (elapsed realtime), across service instances. */
+    private static volatile long locatedAt = -1;
     private static final double ENSURE_EVERY_M = 100;
 
     /** The road ahead, or why there's none. Shared with the settings screen's previews. */
@@ -98,7 +101,17 @@ public final class ClimbsExtension extends XcadeyExtension implements HostLink.O
         boolean moving = current != null && current.ready() && current.location() != null;
         if (!force && moving && now - updatedAt < UPDATE_MS) return;
         updatedAt = now;
-        result = compute(link);
+        if (moving) locatedAt = now;
+        else if (keepsLast(locatedAt, now)) return;
+        result = compute(current);
+    }
+
+    /**
+     * XCADEY binds the service only while the field is on screen, so a new one starts each time the page comes back
+     * and has no position for a few seconds: the last result stays until then, rather than "Waiting for GPS".
+     */
+    static boolean keepsLast(long locatedAt, long now) {
+        return locatedAt >= 0 && now - locatedAt < KEEP_MS;
     }
 
     private Result compute(HostLink link) {

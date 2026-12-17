@@ -33,7 +33,7 @@ import alphaext.common.Units;
 public final class RangeExtension extends XcadeyExtension implements HostLink.Observer {
     static final EnumSet<ConfigurationListener.Scope> SCOPES = EnumSet.of(
             ConfigurationListener.Scope.RIDE_NAVIGATION, ConfigurationListener.Scope.RIDER_PROFILE,
-            ConfigurationListener.Scope.BIKES);
+            ConfigurationListener.Scope.BIKES, ConfigurationListener.Scope.RIDING_LOCATION); // location: field colours
     private static final String TAG = "EbikeRange";
     private static final int ALERT_MS = 12_000;
     private static final long SAVE_EVERY_MS = 30_000;
@@ -200,7 +200,7 @@ public final class RangeExtension extends XcadeyExtension implements HostLink.Ob
     @Override
     protected FieldValue evaluateField(String fieldId, RideMetrics metrics, FieldViewConfig config) {
         int width = FieldCanvas.width(config), height = FieldCanvas.height(config);
-        FieldTheme theme = FieldTheme.current(this, null, null);
+        FieldTheme theme = FieldTheme.current(this, link);
         if (config.isPreview()) {
             return FieldValue.graphic(RangeField.views(this, RangeField.sample(fieldId), width, height, theme));
         }
