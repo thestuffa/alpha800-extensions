@@ -17,6 +17,7 @@ tested with JVM unit tests and screens with the emulator smoke test.
 ./gradlew testDebugUnitTest assembleDebug     # unit tests and APKs for every extension
 ./gradlew :trails:testDebugUnitTest           # one extension
 python3 scripts/check-repo.py                 # wiring checks: manifest, extension_info.xml, README, installer
+python3 scripts/check-repo.py --base origin/main  # and that changed extensions raised their versionCode
 scripts/smoke-test.sh extensions out          # with an emulator or device on adb: opens every screen
 ```
 
@@ -55,6 +56,10 @@ smallest complete one.
 - **Privacy:** tests, docs and screenshots use made-up places far from anyone's home, never a real rider's
   location, name or ride.
 - **Never commit** `maven/`, APKs, signing keys (`*.jks`, `*.keystore`), `local.properties`.
+- **Versions:** a pull request that changes an extension's app (its `src/main`, `build.gradle.kts`, or
+  `common/src/main` for all of them) raises that extension's `versionCode` and `versionName`. The installer
+  shows *update available* when the published `versionCode` is higher than the installed one; CI's
+  `check-repo.py --base` fails without the raise.
 - **Updates that add fields** make the XCADEY app disable the extension until the rider enables it again:
   mention it in the PR.
 

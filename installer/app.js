@@ -1,14 +1,16 @@
 import { Adb, USB_FILTER } from "./adb.js";
 
 // Sources publish an extensions.json with their APKs beside it, on GitHub Pages or any site that allows
-// cross-origin downloads (GitHub's release files don't): { "extensions": [{ name, description, package, apk }] }.
+// cross-origin downloads (GitHub's release files don't):
+// { "extensions": [{ name, description, package, apk, versionCode?, versionName? }] }. With a versionCode, an
+// installed extension with a lower one shows "update available" and is ticked.
 const DEFAULT_SOURCE = new URL(".", location.href).href;   // the site this page is on
 const SOURCES = "alpha800-installer-sources";
 const $ = id => document.getElementById(id);
 
 let adb = null;
-let installed = new Set();
-let items = [];          // { name, description, package, load: () => Promise<Uint8Array>, checked }
+let installed = new Map(); // package → versionCode
+let items = [];          // { name, description, package, versionCode, load: () => Promise<Uint8Array>, checked }
 
 function sources() {
   const saved = JSON.parse(localStorage.getItem(SOURCES) || "[]");
@@ -61,13 +63,16 @@ async function loadSource(source) {
     if (!r.ok) throw new Error(r.status === 404 ? "No extensions.json found there." : "The site answered " + r.status + ".");
     const json = await r.json();
     items = (json.extensions || []).filter(e => e.apk).map(e => ({
-      name: e.name || e.apk, description: e.description || "", package: e.package, checked: false,
+      name: e.name || e.apk, description: e.description || "", package: e.package,
+      versionCode: Number(e.versionCode) || 0, checked: false,
       load: async () => {
         const apk = await fetch(new URL(e.apk, url));
         if (!apk.ok) throw new Error("Download failed (" + apk.status + ").");
         return new Uint8Array(await apk.arrayBuffer());
       } }));
     show($("list"), items.length ? "" : "No extensions listed there.", !items.length);
+    tickUpdates();
+    if (adb) showConnected();
   } catch (e) {
     show($("list"), e.message, true);
   }
@@ -82,6 +87,15 @@ function fromFiles(files) {
 }
 
 // The list and the install button.
+
+/** Installed, and the source has a newer version. */
+function hasUpdate(item) {
+  return !!item.package && installed.has(item.package) && item.versionCode > installed.get(item.package);
+}
+
+function tickUpdates() {
+  for (const item of items) if (hasUpdate(item)) item.checked = true;
+}
 
 function render() {
   const list = $("list");
@@ -100,8 +114,9 @@ function render() {
     text.append(name);
     if (item.package && installed.has(item.package)) {
       const tag = document.createElement("span");
-      tag.className = "tag";
-      tag.textContent = "installed";
+      const update = hasUpdate(item);
+      tag.className = update ? "tag update" : "tag";
+      tag.textContent = update ? "update available" : "installed";
       text.append(tag);
     }
     if (item.description) {
@@ -127,6 +142,13 @@ function update() {
 
 // Connecting.
 
+function showConnected() {
+  const xcadey = installed.has("com.xcadey.bike_computer");
+  const updates = items.filter(hasUpdate).length;
+  show($("device"), !xcadey ? "Connected, but this device has no XCADEY app."
+    : updates ? `Connected · ${updates} ${updates > 1 ? "updates" : "update"} available` : "Connected", !xcadey);
+}
+
 async function connect() {
   const status = $("device");
   try {
@@ -136,9 +158,9 @@ async function connect() {
     adb = await Adb.connect(device, () =>
       show(status, "Tap Allow on the bike computer's screen (tick \"Always allow\" to skip this next time)."));
     installed = await adb.packages();
-    const xcadey = installed.has("com.xcadey.bike_computer");
-    show(status, xcadey ? "Connected" : "Connected, but this device has no XCADEY app.", !xcadey);
+    showConnected();
     $("connect").textContent = "Connect another";
+    tickUpdates();
     render();
   } catch (e) {
     if (e.name === "NotFoundError") return; // the chooser was closed
@@ -168,9 +190,17 @@ async function install() {
       item.progress.classList.add("warn");
     }
   }
-  try { installed = await adb.packages(); } catch (e) { /* disconnected */ }
+  try {
+    installed = await adb.packages();
+    showConnected();
+  } catch (e) { /* disconnected */ }
   $("connect").disabled = false;
-  update();
+  const outcome = chosen.map(i => [i.progress.textContent, i.progress.classList.contains("warn")]);
+  render();
+  chosen.forEach((item, n) => {
+    item.progress.textContent = outcome[n][0];
+    item.progress.classList.toggle("warn", outcome[n][1]);
+  });
   if (ok) {
     show(result, `Done. On the bike computer, open Extensions → Ride extensions, open each new extension, `
       + `tap Enable extension and allow what it asks for.`);

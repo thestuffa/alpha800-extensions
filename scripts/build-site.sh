@@ -23,5 +23,25 @@ for listed in $(grep -o '"apk/[^"]*\.apk"' installer/extensions.json | tr -d '"'
   "$tools/apksigner" sign --ks "$work/release.jks" --ks-pass env:KEYSTORE_PASSWORD --out "$out/$listed" "$built"
 done
 rm -f "$out"/apk/*.idsig
+
+# Adds each APK's versionCode and versionName to the published extensions.json, so the installer can tell
+# riders when an installed extension has an update.
+for apk in "$out"/apk/*.apk; do
+  "$tools/aapt2" dump badging "$apk" | head -1 | sed "s|^|$(basename "$apk") |"
+done > "$work/versions"
+python3 - "$out/extensions.json" "$work/versions" <<'PY'
+import json, re, sys
+path, versions = sys.argv[1], sys.argv[2]
+found = {}
+for line in open(versions):
+    apk = line.split(" ", 1)[0]
+    code = re.search(r"versionCode='(\d+)'", line)
+    name = re.search(r"versionName='([^']*)'", line)
+    found["apk/" + apk] = (int(code.group(1)), name.group(1) if name else "")
+catalog = json.load(open(path))
+for e in catalog["extensions"]:
+    e["versionCode"], e["versionName"] = found[e["apk"]]
+json.dump(catalog, open(path, "w"), indent=2, ensure_ascii=False)
+PY
 echo "Site in $out:"
 ls -l "$out" "$out/apk"
