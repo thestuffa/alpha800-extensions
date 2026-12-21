@@ -12,6 +12,14 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 BIND = "com.xcadey.bike_computer.permission.BIND_XCADEY_EXTENSION"
+# XCADEY's permission IDs (protocol 1.60), from its SDK documentation.
+PERMISSION_IDS = {
+    "LIVE_RIDE", "RIDE_CONTROL", "RIDE_UI", "BONUS_ACTIONS", "FIT", "ACTIVE_PROFILE", "RIDE_WORKOUT",
+    "PUBLISH_FIELD_STREAMS", "READ_FIELD_STREAMS", "PUBLISH_NAMED_FIELDS", "READ_NAMED_FIELDS",
+    "RIDER_PROFILE", "BIKES", "SAVED_SENSORS", "LOCATION", "NAVIGATION", "MAP_ZOOM", "MAP", "OFFLINE_OVERLAYS",
+    "IMPORT_COURSE", "SAVED_POIS", "EXTENSION_SENSORS", "RADIOS", "DEVICE_INFO", "DEVICE_SERIAL", "NETWORK",
+    "REMINDERS", "WALLPAPER", "AUDIO_SETTINGS",
+}
 problems = []
 
 
@@ -57,6 +65,21 @@ def check_manifest(name, path):
         problem(where, "the extension service needs meta-data com.xcadey.sdk.EXTENSION_INFO = @xml/extension_info")
 
 
+def grant_ids():
+    """Grant enum constant → the permission ID it declares, from common's Grants.java."""
+    text = (ROOT / "common/src/main/java/alphaext/common/Grants.java").read_text()
+    return dict(re.findall(r'^\s+([A-Z_]+)\("[^"]*", "([A-Z_]+)"\)', text, re.M))
+
+
+def needed_grants(src):
+    """Every Grant an extension's settings screen can ask for, from its needed() methods."""
+    found = set()
+    for java in src.rglob("*Activity.java"):
+        for body in re.findall(r"needed\(\)\s*\{(.*?)\n    \}", java.read_text(), re.S):
+            found.update(re.findall(r"Grant\.([A-Z_]+)", body))
+    return found
+
+
 def check_info(name, path):
     where = f"extensions/{name}/src/main/res/xml/extension_info.xml"
     try:
@@ -78,6 +101,36 @@ def check_info(name, path):
         for attr in ("label", "description"):
             if not field.get(attr):
                 problem(where, f"data-field {fid} needs a {attr}")
+    check_permissions(name, root, where)
+
+
+def check_permissions(name, root, where):
+    """The XML must declare every switch the extension uses: XCADEY revokes granted switches it doesn't list."""
+    blocks = root.findall("permissions")
+    if len(blocks) != 1:
+        return problem(where, "needs one <permissions> element listing the XCADEY switches the extension uses")
+    declared = [p.get("id") for p in blocks[0].findall("permission")]
+    for pid in declared:
+        if pid not in PERMISSION_IDS:
+            problem(where, f"unknown permission id {pid}")
+    if len(set(declared)) != len(declared):
+        problem(where, "a permission is declared twice")
+    ids = grant_ids()
+    for grant in sorted(needed_grants(path_of(name) / "src" / "main" / "java")):
+        if grant not in ids:
+            problem(where, f"Grant.{grant} has no permission id in Grants.java")
+        elif ids[grant] not in declared:
+            problem(where, f"the settings screen asks for Grant.{grant}: declare {ids[grant]}")
+    if root.findall("bonus-action") and "BONUS_ACTIONS" not in declared:
+        problem(where, "has bonus actions: declare BONUS_ACTIONS")
+    if root.get("fitFile") == "true" and "FIT" not in declared:
+        problem(where, "writes FIT data: declare FIT")
+    if root.get("mapLayer") == "true" and "MAP" not in declared:
+        problem(where, "has a map layer: declare MAP")
+
+
+def path_of(name):
+    return ROOT / "extensions" / name
 
 
 def main():

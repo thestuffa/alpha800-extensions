@@ -1,4 +1,14 @@
 <xcadey-extension id="trails" mapLayer="true" fitFile="true">
+    <permissions>
+        <permission id="FIT" />
+        <permission id="RIDER_PROFILE" />
+        <permission id="LOCATION" />
+        <permission id="NAVIGATION" />
+        <permission id="MAP" />
+        <permission id="OFFLINE_OVERLAYS" />
+        <permission id="NETWORK" />
+        <permission id="REMINDERS" />
+    </permissions>
     <data-field id="current-trail" label="Trail" graphical="true"
         description="The trail you're riding, from OpenStreetMap or your trail files: name, MTB difficulty and one-way warnings"
         icon="@android:drawable/ic_menu_mapmode"

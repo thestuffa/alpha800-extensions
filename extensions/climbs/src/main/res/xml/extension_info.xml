@@ -1,4 +1,10 @@
 <xcadey-extension id="climbs-ahead">
+    <permissions>
+        <permission id="RIDER_PROFILE" />
+        <permission id="LOCATION" />
+        <permission id="NAVIGATION" />
+        <permission id="NETWORK" />
+    </permissions>
     <data-field id="next-climb" graphical="true" label="Next climb"
         description="The next climb on the road ahead, also without a course: gain, length, grade and how far until it starts"
         icon="@android:drawable/ic_menu_compass"

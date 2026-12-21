@@ -1,4 +1,12 @@
 <xcadey-extension id="ride-safety" fitFile="true">
+    <permissions>
+        <permission id="LIVE_RIDE" />
+        <permission id="BONUS_ACTIONS" />
+        <permission id="FIT" />
+        <permission id="LOCATION" />
+        <permission id="NETWORK" />
+        <permission id="REMINDERS" />
+    </permissions>
     <data-field id="safety" label="Ride Safety" graphical="true"
         description="Crash alert countdown, live tracking and bike alarm status"
         icon="@android:drawable/ic_dialog_alert"

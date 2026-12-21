@@ -1,4 +1,12 @@
 <xcadey-extension id="service-tracker" fitFile="true">
+    <permissions>
+        <permission id="LIVE_RIDE" />
+        <permission id="FIT" />
+        <permission id="RIDER_PROFILE" />
+        <permission id="BIKES" />
+        <permission id="LOCATION" />
+        <permission id="REMINDERS" />
+    </permissions>
     <data-field id="next-service" label="Next service" graphical="true"
         description="The most worn service item on your bike: what is left before it is due"
         icon="@android:drawable/ic_menu_manage"

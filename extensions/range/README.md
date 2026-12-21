@@ -28,7 +28,8 @@ leaves out: your course, its climbing, and how you ride.
 
 In **Extensions → Ride extensions → E-bike Range**, allow *live metrics, laps and ride page*, *writing FIT
 developer data*, *rider profile*, *saved bikes*, *ride navigation, routes and map zoom* and *alerts, sounds and
-notifications* (at the end of the list; only with the alert on).
+notifications* (at the end of the list; only with the alert on). *Ride location* is optional: with it the fields
+switch to the night colours at sunset where you are, without it at a sunset guessed from the time zone (within about an hour).
 
 FIT writing keeps the extension running for the whole ride, so it keeps learning while its fields are off
 screen. It writes the battery used, per km and per 100 m of climbing into the ride summary (`battery_used`,
