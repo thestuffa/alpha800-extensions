@@ -2,10 +2,13 @@
 """Checks that every extension is wired up the way the XCADEY app and the installer expect.
 
 Run from anywhere: python3 scripts/check-repo.py. Exits 1 and lists the problems if there are any.
+With --base <git ref> (CI passes the pull request's base branch), it also checks that every extension whose
+app changed since that ref has a higher versionCode, so the installer offers riders the update.
 """
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -30,6 +33,40 @@ def problem(where, text):
 def gradle_value(text, name):
     m = re.search(name + r'\s*=\s*"([^"]+)"', text) or re.search(name + r'\.set\("([^"]+)"\)', text)
     return m.group(1) if m else None
+
+
+def version_code(gradle):
+    m = re.search(r"versionCode\s*=\s*(\d+)", gradle or "")
+    return int(m.group(1)) if m else None
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True).stdout
+
+
+def check_versions(base, modules):
+    """Every extension whose APK contents changed since base needs a higher versionCode than base has."""
+    try:
+        since = git("merge-base", base, "HEAD").strip()
+        changed = git("diff", "--name-only", since, "--", "common/src/main", "common/build.gradle.kts",
+                      "extensions").split()
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        return problem("--base", f"can't compare with {base}: {e}")
+    common = any(path.startswith("common/") for path in changed)
+    for d in modules:
+        name = d.name
+        mine = (f"extensions/{name}/src/main/", f"extensions/{name}/build.gradle.kts")
+        if not common and not any(path.startswith(mine) for path in changed):
+            continue
+        try:
+            before = version_code(git("show", f"{since}:extensions/{name}/build.gradle.kts"))
+        except subprocess.CalledProcessError:
+            continue  # a new extension
+        now = version_code((d / "build.gradle.kts").read_text())
+        if before is not None and (now is None or now <= before):
+            why = "common/ changed" if common else "its app changed"
+            problem(f"extensions/{name}/build.gradle.kts",
+                    f"{why} since {base}: raise versionCode above {before} (and versionName) so riders get the update")
 
 
 def check_manifest(name, path):
@@ -134,6 +171,7 @@ def path_of(name):
 
 
 def main():
+    base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv[:-1] else None
     catalog_path = ROOT / "installer" / "extensions.json"
     catalog = json.loads(catalog_path.read_text())["extensions"]
     listed = {e.get("apk"): e for e in catalog}
@@ -180,6 +218,9 @@ def main():
 
     for apk in listed:
         problem("installer/extensions.json", f"{apk} has no extension module")
+
+    if base:
+        check_versions(base, modules)
 
     for secret in ROOT.rglob("*"):
         if secret.suffix in (".jks", ".keystore") and ".gradle" not in secret.parts and "build" not in secret.parts:

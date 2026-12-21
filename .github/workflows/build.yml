@@ -19,13 +19,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # check-repo.py compares versionCodes with the base branch
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
       - name: Check the extensions are wired up
-        run: python3 scripts/check-repo.py
+        env:
+          BASE: ${{ github.base_ref }}
+        run: python3 scripts/check-repo.py ${BASE:+--base origin/$BASE}
       - name: Get the XCADEY SDK
         run: ./scripts/get-sdk.sh
       - name: Test and build

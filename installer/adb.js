@@ -276,9 +276,15 @@ export class Adb {
     return untext.decode(concat(stream.output));
   }
 
+  /** Installed packages and their versionCode: Map name → number (0 if the device doesn't say). */
   async packages() {
-    const out = await this.run("shell:pm list packages");
-    return new Set(out.split("\n").map(l => l.trim().replace(/^package:/, "")).filter(Boolean));
+    const out = await this.run("shell:pm list packages --show-versioncode");
+    const installed = new Map();
+    for (const line of out.split("\n")) {
+      const m = line.trim().match(/^package:(\S+)(?:\s+versionCode:(\d+))?/);
+      if (m) installed.set(m[1], Number(m[2] || 0));
+    }
+    return installed;
   }
 
   /** Installs or updates an APK. Returns the package manager's answer; throws when it isn't "Success". */
