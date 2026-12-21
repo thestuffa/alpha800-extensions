@@ -2,10 +2,13 @@ package alphaext.service;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
 import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -223,27 +226,45 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
         row.addView(top);
         if (!item.on) return row;
 
+        // What's been used, with a small "Serviced" text button on the same line, and a bar under both.
         LinearLayout bottom = new LinearLayout(this);
-        bottom.setGravity(Gravity.CENTER_VERTICAL);
-        bottom.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 2));
-        LinearLayout usage = new LinearLayout(this);
-        usage.setOrientation(LinearLayout.VERTICAL);
+        bottom.setOrientation(LinearLayout.VERTICAL);
+        bottom.setPadding(0, 0, 0, Ui.dp(this, 4));
+        LinearLayout usageLine = new LinearLayout(this);
+        usageLine.setGravity(Gravity.CENTER_VERTICAL);
         int color = st.due() ? Ui.ERROR : st.soon() ? 0xFFB25E02 : Ui.PRIMARY;
         TextView used = new TextView(this);
         used.setText(st.due() ? "Due · " + st.usage(imperial()) : st.usage(imperial()));
         used.setTextSize(14);
         used.setTextColor(st.due() || st.soon() ? color : Ui.MUTED);
-        usage.addView(used);
-        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                Ui.dp(this, 6));
-        barParams.topMargin = Ui.dp(this, 6);
-        usage.addView(bar(st.fraction(), color), barParams);
-        LinearLayout.LayoutParams usageParams = new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-        usageParams.rightMargin = Ui.dp(this, 16);
-        bottom.addView(usage, usageParams);
+        usageLine.addView(used, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        usageLine.addView(servicedButton(ledger, bike, item));
+        bottom.addView(usageLine);
+        bottom.addView(bar(st.fraction(), color), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 6)));
+        row.addView(bottom);
+        return row;
+    }
 
-        Button done = Ui.pill(this, "Serviced", Ui.TONAL, Ui.ON_TONAL, () -> new AlertDialog.Builder(this)
+    /** A small text button: marks the item serviced after asking. */
+    private Button servicedButton(Ledger ledger, Ledger.Bike bike, Ledger.Item item) {
+        Button done = new Button(this);
+        done.setText("Serviced");
+        done.setAllCaps(false);
+        done.setTextSize(14);
+        done.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        done.setTextColor(Ui.PRIMARY);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadius(Ui.dp(this, 18));
+        done.setBackground(new RippleDrawable(ColorStateList.valueOf(0x1F68548E), null, mask));
+        done.setStateListAnimator(null);
+        done.setMinWidth(0);
+        done.setMinimumWidth(0);
+        done.setMinHeight(Ui.dp(this, 36));
+        done.setMinimumHeight(Ui.dp(this, 36));
+        done.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        done.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle(item.kind.name)
                 .setMessage("Mark it serviced now? Its counter goes back to 0.")
                 .setPositiveButton("Serviced", (d, w) -> {
@@ -252,16 +273,11 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
                 })
                 .setNegativeButton("Cancel", null)
                 .show());
-        done.setTextSize(14);
-        done.setMinWidth(0);
-        done.setMinimumWidth(0);
-        done.setMinHeight(Ui.dp(this, 36));
-        done.setMinimumHeight(Ui.dp(this, 36));
-        done.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
-        bottom.addView(done, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                Ui.dp(this, 36)));
-        row.addView(bottom);
-        return row;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                Ui.dp(this, 36));
+        lp.rightMargin = -Ui.dp(this, 10);
+        done.setLayoutParams(lp);
+        return done;
     }
 
     /** A rounded bar, filled to fraction (0–1). */
