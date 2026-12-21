@@ -1,6 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Only for "Download from a link": trail files are larger than the SDK's 100 KiB host requests. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- "From storage": lists the trail files riders copy to Download over USB (stock firmware has no picker). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- To offer the system file picker where the firmware has one. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <data android:mimeType="*/*" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"

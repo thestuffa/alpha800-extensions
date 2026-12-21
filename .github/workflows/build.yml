@@ -40,8 +40,8 @@ jobs:
           name: debug-apks
           path: "extensions/*/build/outputs/apk/debug/*.apk"
 
-  # Opens every extension's settings and previews screens on an Android 11 emulator, the ALPHA 800's
-  # Android version, at its screen size.
+  # Opens every extension's settings and previews screens on an Android 11 emulator at the ALPHA 800's
+  # screen size (the ALPHA 800 itself runs Android 8.1).
   smoke:
     needs: build
     runs-on: ubuntu-latest

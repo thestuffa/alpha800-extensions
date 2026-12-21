@@ -1,11 +1,14 @@
 package alphaext.trails;
 
 import android.app.Activity;
+import android.Manifest;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.SystemClock;
 import android.text.InputType;
 import android.text.format.DateFormat;
@@ -16,7 +19,9 @@ import android.widget.TextView;
 
 import com.xcadey.sdk.RideRoute;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -31,6 +36,7 @@ import alphaext.common.Ui;
 public final class TrailsActivity extends Activity
         implements HostLink.Observer, TrailStore.Listener, TrailImporter.Listener, TrailLayer.Listener {
     private static final int PICK_FILE = 1;
+    private static final int READ_STORAGE = 2;
     private HostLink link;
     private TrailImporter importer;
     private TrailStore store;
@@ -96,13 +102,53 @@ public final class TrailsActivity extends Activity
                 .show();
     }
 
+    /** Asks once for storage access, to list the trail files in Download. */
     private void pickFile() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-        try {
-            startActivityForResult(intent, PICK_FILE);
-        } catch (RuntimeException e) {
-            Ui.show(notice, "No file picker on this device.");
+        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE}, READ_STORAGE);
+            return;
         }
+        showFiles();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == READ_STORAGE) showFiles();
+    }
+
+    /** The trail files copied over USB; "Other file…" opens the system picker where the firmware has one. */
+    private void showFiles() {
+        List<File> files = TrailFiles.in(Arrays.asList(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+                Environment.getExternalStorageDirectory()));
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        boolean hasPicker = picker.resolveActivity(getPackageManager()) != null;
+        if (files.isEmpty()) {
+            if (hasPicker) {
+                startActivityForResult(picker, PICK_FILE);
+            } else if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                Ui.show(notice, "Allow storage access to import from Download.");
+            } else {
+                Ui.show(notice, "Copy a .img or .zip to Download over USB.");
+            }
+            return;
+        }
+        List<String> items = new ArrayList<>(TrailFiles.labels(files));
+        if (hasPicker) items.add("Other file…");
+        new AlertDialog.Builder(this)
+                .setTitle("Trail files")
+                .setItems(items.toArray(new String[0]), (d, which) -> {
+                    if (which < files.size()) {
+                        importer.importFile(files.get(which));
+                        onImportChanged();
+                    } else {
+                        startActivityForResult(picker, PICK_FILE);
+                    }
+                })
+                .show();
     }
 
     private void askLink() {
