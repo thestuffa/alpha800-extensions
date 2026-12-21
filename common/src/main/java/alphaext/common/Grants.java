@@ -23,20 +23,25 @@ import java.util.List;
 public final class Grants {
     /** XCADEY's switches, in the order its page lists them. */
     public enum Grant {
-        LIVE_METRICS("Live metrics, laps and ride page"),
-        FIT("Writing FIT developer data"),
-        RIDER_PROFILE("Rider profile"),
-        BIKES("Saved bikes"),
-        LOCATION("Ride location"),
-        NAVIGATION("Ride navigation, routes and map zoom"),
-        MAP("Map controls and overlays"),
-        OVERLAYS("Installing offline map overlays"),
-        NETWORK("Network requests"),
-        ALERTS("Alerts, sounds and notifications");
+        LIVE_METRICS("Live metrics, laps and ride page", "LIVE_RIDE"),
+        FIT("Writing FIT developer data", "FIT"),
+        RIDER_PROFILE("Rider profile", "RIDER_PROFILE"),
+        BIKES("Saved bikes", "BIKES"),
+        LOCATION("Ride location", "LOCATION"),
+        NAVIGATION("Ride navigation, routes and map zoom", "NAVIGATION"),
+        MAP("Map controls and overlays", "MAP"),
+        OVERLAYS("Installing offline map overlays", "OFFLINE_OVERLAYS"),
+        NETWORK("Network requests", "NETWORK"),
+        ALERTS("Alerts, sounds and notifications", "REMINDERS");
 
         public final String label;
+        /** The permission ID declared in extension_info.xml (XCADEY protocol 1.60). */
+        public final String id;
 
-        Grant(String label) { this.label = label; }
+        Grant(String label, String id) {
+            this.label = label;
+            this.id = id;
+        }
     }
 
     private static final String PREFS = "grants";

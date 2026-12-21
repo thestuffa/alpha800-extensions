@@ -1,4 +1,9 @@
 <xcadey-extension id="next-descent">
+    <permissions>
+        <permission id="RIDER_PROFILE" />
+        <permission id="LOCATION" />
+        <permission id="NAVIGATION" />
+    </permissions>
     <data-field id="descent-ahead" label="Next descent" graphical="true"
         description="The next downhill on the route: drop, length, steepest grade and tight turns"
         icon="@android:drawable/ic_menu_mapmode"

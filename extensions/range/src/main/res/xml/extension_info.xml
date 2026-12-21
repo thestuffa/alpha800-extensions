@@ -1,4 +1,13 @@
 <xcadey-extension id="ebike-range" fitFile="true">
+    <permissions>
+        <permission id="LIVE_RIDE" />
+        <permission id="FIT" />
+        <permission id="RIDER_PROFILE" />
+        <permission id="BIKES" />
+        <permission id="LOCATION" />
+        <permission id="NAVIGATION" />
+        <permission id="REMINDERS" />
+    </permissions>
     <data-field id="battery-at-finish" label="Battery at finish" graphical="true"
         description="E-bike battery left when you reach the end of your course, at the way you ride"
         icon="@android:drawable/ic_lock_idle_charging"

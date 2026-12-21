@@ -45,8 +45,11 @@ smallest complete one.
   the rider has to act, short toggle labels with no explanations, field previews on their own screen
   (`ui.previewsButton()`). No status chatter ("connected", "last download…").
 - **Permissions:** each activity's `needed()` lists the `Grants.Grant` switches the extension uses, and the
-  extension's README `## Permissions` section names the same switches. Record answers from SDK calls with
-  `Grants.result(...)` so the screen can tell the rider what's off.
+  extension's README `## Permissions` section names the same switches. `extension_info.xml` declares their IDs
+  (`Grant.id`) in `<permissions>`, plus switches the screen doesn't ask for (`BONUS_ACTIONS`, optional ones).
+  XCADEY (protocol 1.60) shows only declared switches and revokes granted ones that aren't declared, so
+  `check-repo.py` fails when one is missing. Record answers from SDK calls with `Grants.result(...)` so the
+  screen can tell the rider what's off.
 - **Fields** are drawn with `FieldCanvas` and follow `FieldTheme` (day/night). Keep text readable at 480 px wide.
 - **Unit tests** for every piece of logic that doesn't need Android (`src/test`, JUnit 4, plain JVM:
   `unitTests.isReturnDefaultValues = true`, so Android calls return defaults instead of working).
@@ -63,7 +66,7 @@ smallest complete one.
 1. Copy `extensions/descent` to `extensions/<name>`. Gradle includes any folder there with a
    `build.gradle.kts`, as module `:<name>`.
 2. Set `namespace`, `applicationId` and `archivesName` (`alpha800-<name>`), rename the Java package, and set
-   the `id` and fields in `extension_info.xml`.
+   the `id`, fields and `<permissions>` in `extension_info.xml`.
 3. Write `README.md` with `## Permissions`, add a row to the table in the top `README.md`, and an entry to
    `installer/extensions.json` (`name`, short `description`, `package`, `apk: apk/alpha800-<name>.apk`).
 4. Add unit tests, then run `python3 scripts/check-repo.py` and the build.
