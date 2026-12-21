@@ -67,6 +67,11 @@ final class TrailImporter {
         });
     }
 
+    /** Imports a file the rider copied to the bike computer; it's read in place, not copied. */
+    void importFile(File file) {
+        start(() -> convert(file, file.getName(), file.getName()));
+    }
+
     /** Downloads a trail file from a link and imports it. */
     void importUrl(String link) {
         start(() -> {

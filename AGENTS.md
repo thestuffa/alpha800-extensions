@@ -5,10 +5,10 @@ Instructions for coding agents (and people) changing this repository. Human-orie
 
 ## What this is
 
-Ride extensions for the XCADEY ALPHA 800 bike computer (Android 11, 480×800, 240 dpi), built on XCADEY's
-extension SDK. Each extension is its own Android app (Java, no Kotlin) that the XCADEY app binds to: it draws
-data fields, reacts to the ride, and has one settings screen. Nothing runs without the XCADEY app, so logic is
-tested with JVM unit tests and screens with the emulator smoke test.
+Ride extensions for the XCADEY ALPHA 800 bike computer (Android 8.1, API 27, 480×800, 240 dpi), built on
+XCADEY's extension SDK. Each extension is its own Android app (Java, no Kotlin) that the XCADEY app binds to: it
+draws data fields, reacts to the ride, and has one settings screen. Nothing runs without the XCADEY app, so logic
+is tested with JVM unit tests and screens with the emulator smoke test.
 
 ## Commands
 

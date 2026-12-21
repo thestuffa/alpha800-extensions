@@ -49,8 +49,10 @@ trails from the device.
 **Import trail file** adds trails from a file you're allowed to use, such as a "trails only" Garmin export of
 your region:
 
-- **From storage:** copy the `.img` (or a `.zip` with one) to the bike computer, e.g. into `Download`, and pick
-  it. The picker's file list may ignore taps on some builds; the arrow keys and Enter work.
+- **From storage:** copy the `.img` (or a `.zip` with one) over USB into `Download` on the bike computer, allow
+  storage access the first time, and pick it from the list (`Documents` and the top folder are listed too). Where
+  the firmware has a file picker, **Other file…** opens it. The file stays on the bike computer after the import:
+  delete it over USB to free the space.
 - **From a link:** any `http(s)` link to a `.img` or `.zip`. It downloads over the bike computer's own Wi-Fi, not
   the phone link: the SDK's requests through the host are limited to 100 KiB. Links that need a login don't work,
   and a link that returns a web page is refused with a message.
@@ -78,6 +80,7 @@ layout: a general Garmin map imports little or nothing.
 In **Extensions → Ride extensions → MTB Trails**, allow *rider profile*, *ride location*, *ride navigation, routes
 and map zoom* and *map controls and overlays*, plus *network requests* for OpenStreetMap. For the trail and junction
 alerts, also allow *writing FIT developer data* and *alerts, sounds and notifications* (at the end of the list).
+Importing a trail file from storage asks Android for storage access, to list the files in `Download`.
 
 The bike computer keeps an extension running for the whole ride only while its field or map layer is on screen,
 or if it writes FIT data. With *writing FIT developer data*, the alerts work on any ride page: MTB Trails writes an
