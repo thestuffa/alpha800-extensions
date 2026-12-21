@@ -39,7 +39,7 @@ public final class ClimbsActivity extends Activity implements HostLink.Observer 
         ui.title("Climbs Ahead", "The next climb on the road ahead, with or without a course.");
         notice = ui.notice();
         ui.section("Fields");
-        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.add(FieldTheme.chooser(this, () -> {}));
         ui.previewsButton();
         ui.footer("Roads © OpenStreetMap contributors (ODbL). Elevation: Copernicus GLO-90, © DLR e.V. 2010–2014 "
                 + "and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union "

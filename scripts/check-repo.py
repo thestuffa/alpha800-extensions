@@ -75,6 +75,8 @@ def check_manifest(name, path):
         app = ET.parse(path).getroot().find("application")
     except (ET.ParseError, OSError) as e:
         return problem(where, f"unreadable: {e}")
+    if app.get(ANDROID + "theme") != "@style/AlphaExt":
+        problem(where, 'the application needs android:theme="@style/AlphaExt" (common\'s XCADEY-style theme)')
     launcher = False
     for activity in app.findall("activity"):
         for f in activity.findall("intent-filter"):

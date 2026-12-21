@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dialogs: a rounded card on XCADEY's dialog surface, inset like the framework's own dialog background. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="16dp">
+    <shape android:shape="rectangle">
+        <corners android:radius="28dp" />
+        <solid android:color="#F4EDF5" />
+    </shape>
+</inset>

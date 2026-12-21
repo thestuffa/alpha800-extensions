@@ -35,7 +35,7 @@ public final class DescentActivity extends Activity implements HostLink.Observer
         previews = Ui.previews(this);
         if (previews) {
             ui.title("Field previews", null);
-            source = ui.text("", 0xFF757575);
+            source = ui.text("", Ui.MUTED);
             ui.column.addView(source);
             ui.section("Position along the route");
             position = new SeekBar(this);
@@ -54,7 +54,7 @@ public final class DescentActivity extends Activity implements HostLink.Observer
         ui.title("Next Descent", "The next downhill on your course: drop, length, steepest grade and turns.");
         notice = ui.notice();
         ui.section("Fields");
-        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.add(FieldTheme.chooser(this, () -> {}));
         ui.previewsButton();
     }
 

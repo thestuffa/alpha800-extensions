@@ -2,11 +2,7 @@ package alphaext.range;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.LinearLayout;
-import android.widget.Spinner;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -47,42 +43,21 @@ public final class RangeActivity extends Activity implements HostLink.Observer {
         notice = ui.notice();
         ui.section("Alerts");
         ui.toggle("Low battery at finish", Store.prefs(this), "alert", true);
-        ui.column.addView(reserveRow());
+        ui.add(reserveRow());
         ui.section("Fields");
-        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.add(FieldTheme.chooser(this, () -> {}));
         ui.previewsButton();
     }
 
     private LinearLayout reserveRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView label = new TextView(this);
-        label.setText("Reserve at finish");
-        label.setTextSize(16);
-        label.setTextColor(0xFF212121);
-        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         String[] names = new String[Store.RESERVES.length];
         int selected = 0;
         for (int i = 0; i < names.length; i++) {
             names[i] = Store.RESERVES[i] + "%";
             if (Store.RESERVES[i] == Store.reserve(this)) selected = i;
         }
-        Spinner spinner = new Spinner(this);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, names);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        spinner.setSelection(selected);
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                Store.setReserve(RangeActivity.this, Store.RESERVES[position]);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
-        row.addView(spinner);
-        return row;
+        return Ui.choice(this, "Reserve at finish", names, selected,
+                which -> Store.setReserve(this, Store.RESERVES[which]));
     }
 
     @Override

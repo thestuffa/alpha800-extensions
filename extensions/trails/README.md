@@ -1,7 +1,7 @@
 # MTB Trails
 
 Shows the trail you're riding, with its MTB difficulty, one-way warnings and the next junction, and draws graded
-trails on the ride map. The trails come from the sources you tick: your own trail files (Garmin `.img`),
+trails on the ride map. The trails come from the sources you switch on: your own trail files (Garmin `.img`),
 OpenStreetMap, or both. APK: `alpha800-trails`.
 
 <img src="docs/map.png" width="240" alt="Ride map with trails drawn in red (S2) and blue (S1)">
@@ -34,14 +34,14 @@ OpenStreetMap, or both. APK: `alpha800-trails`.
 
 <img src="docs/settings.png" width="240" alt="MTB Trails screen: alerts and trail sources">
 
-On the extension's screen, under **Trail sources**, tick the ones to use. Any mix works:
+On the extension's screen, under **Trail sources**, switch on the ones to use. Any mix works:
 
-- **Only your trail file:** untick OpenStreetMap. Nothing is downloaded, and everything comes from your file.
-- **Only OpenStreetMap:** import nothing, or untick your files.
-- **Both:** where a ticked file has trails, its trails are used and OpenStreetMap's are left out; elsewhere
+- **Only your trail file:** switch off OpenStreetMap. Nothing is downloaded, and everything comes from your file.
+- **Only OpenStreetMap:** import nothing, or switch off your files.
+- **Both:** where a file that is on has trails, its trails are used and OpenStreetMap's are left out; elsewhere
   OpenStreetMap fills in.
 
-Only ticked sources are used for the fields, the alerts and the map. The trash icon next to a source deletes its
+Only sources that are on are used for the fields, the alerts and the map. The trash icon next to a source deletes its
 trails from the device.
 
 ### Your trail files
@@ -91,8 +91,8 @@ event with the trail's name and grade (`trail`, `trail_grade`) each time the tra
 On an XCADEY app with offline map overlays (SDK protocol 1.59), allow *installing offline map overlays* too.
 MTB Trails then writes the trails into Mapsforge map files on the device and installs them on the bike computer's
 map. They show at every zoom from 12, with one-way arrows and names from zoom 15, and also when browsing the map
-outside a ride. Each ticked source gets its own layer: one per trail file, and one for the downloaded OpenStreetMap
-trails where no ticked file has trails. Unticking a source removes its layer; the others stay as
+outside a ride. Each source that is on gets its own layer: one per trail file, and one for the downloaded OpenStreetMap
+trails where no file that is on has trails. Switching a source off removes its layer; the others stay as
 they are. The host keeps up to 8 layers per extension. Each layer is rebuilt between rides when its trails
 changed; the extension's screen shows a note while it updates. Where a layer draws the trails, the live lines
 leave them out, and only the trail you're riding is drawn wider on top. On older XCADEY apps the trails stay live lines near you.

@@ -14,7 +14,7 @@ brake pads, chain, tubeless sealant and more. APK: `alpha800-service`.
   over", or "🔧 2 due" and the items. Turn it off on the extension's screen.
 - **Next service** (graphical): the most worn item on the bike and what is left ("18 h left", or "Due · 2 h
   over" in red), with a bar that turns orange from 90% and red when due.
-- On the extension's screen, each bike's items: tick the ones you want, tap an item's numbers to set its interval
+- On the extension's screen, each bike's items: switch on the ones you want, tap an item to set its interval
   and what it has used since its last service, and press **Serviced** after a service.
 
 | Item | Default | On by default |
