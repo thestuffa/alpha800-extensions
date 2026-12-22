@@ -59,7 +59,7 @@ public final class HeadwindActivity extends Activity implements HostLink.Observe
         ui.section("Alerts");
         ui.toggle("Rain alert", getSharedPreferences(HeadwindExtension.PREFS, MODE_PRIVATE), "rain-alert", true);
         ui.section("Fields");
-        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.add(FieldTheme.chooser(this, () -> {}));
         ui.previewsButton();
         ui.footer("Weather data by Open-Meteo.com");
     }

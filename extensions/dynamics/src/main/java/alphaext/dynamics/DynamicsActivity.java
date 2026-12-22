@@ -6,7 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Button;
-import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 
@@ -44,7 +44,7 @@ public final class DynamicsActivity extends Activity implements HostLink.Observe
         previews = Ui.previews(this);
         if (previews) {
             ui.title("Field previews", null);
-            source = ui.text("", 0xFF757575);
+            source = ui.text("", Ui.MUTED);
             ui.column.addView(source);
             slot = new PreviewSlot(this, ui.width, 200);
             ui.column.addView(slot.view);
@@ -53,8 +53,8 @@ public final class DynamicsActivity extends Activity implements HostLink.Observe
         ui.title("MTB Dynamics", "Jumps, airtime, Grit and Flow from the bike computer's accelerometer.");
         notice = ui.notice();
         ui.section("Alerts");
-        CheckBox alert = ui.toggle("Jump alert", DynamicsExtension.prefs(this), "alert", true);
-        CheckBox beep = ui.toggle("Beep", DynamicsExtension.prefs(this), "beep", false);
+        CompoundButton alert = ui.toggle("Jump alert", DynamicsExtension.prefs(this), "alert", true);
+        CompoundButton beep = ui.toggle("Beep", DynamicsExtension.prefs(this), "beep", false);
         beep.setEnabled(alert.isChecked());
         alert.setOnCheckedChangeListener((b, on) -> {
             DynamicsExtension.prefs(this).edit().putBoolean("alert", on).apply();
@@ -67,7 +67,7 @@ public final class DynamicsActivity extends Activity implements HostLink.Observe
                     ? "Simulated a 0.55 s jump" : "Start a ride first"));
         }
         ui.section("Fields");
-        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.add(FieldTheme.chooser(this, () -> {}));
         ui.previewsButton();
     }
 

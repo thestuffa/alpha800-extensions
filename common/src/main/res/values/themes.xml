@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The settings screens' theme: XCADEY's own Material 3 colours, so dialogs, sliders and text fields match. -->
+    <style name="AlphaExt" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/alphaext_background</item>
+        <item name="android:colorPrimaryDark">@color/alphaext_background</item>
+        <item name="android:colorAccent">#68548E</item>
+        <item name="android:colorControlActivated">#68548E</item>
+        <item name="android:textColorPrimary">#1D1B20</item>
+        <item name="android:textColorSecondary">#49454F</item>
+        <item name="android:windowBackground">@color/alphaext_background</item>
+        <item name="android:statusBarColor">@color/alphaext_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#FEF7FF</item>
+        <item name="android:alertDialogTheme">@style/AlphaExt.Dialog</item>
+    </style>
+
+    <style name="AlphaExt.Dialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#68548E</item>
+        <item name="android:textColorPrimary">#1D1B20</item>
+        <item name="android:windowBackground">@drawable/alphaext_dialog</item>
+        <item name="android:buttonBarButtonStyle">@style/AlphaExt.DialogButton</item>
+    </style>
+
+    <style name="AlphaExt.DialogButton" parent="@android:style/Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+</resources>

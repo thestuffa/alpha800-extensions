@@ -42,9 +42,13 @@ smallest complete one.
 
 - **Check the XCADEY app first.** Don't add what the app already does natively.
 - **One host connection per process:** use `HostLink.acquire`/`release`, never a second `XcadeySystem`.
-- **Settings screens are minimal.** Build them with `common/Ui`: a title and one line, a notice only when
-  the rider has to act, short toggle labels with no explanations, field previews on their own screen
-  (`ui.previewsButton()`). No status chatter ("connected", "last download…").
+- **Settings screens are minimal** and look like the XCADEY app's own (its Material 3 colours, the `AlphaExt`
+  theme from `common`). Build them with `common/Ui`: a header with the launcher icon's glyph and the title, one
+  line under it, back in a bar at the bottom left (`Ui` adds both, like XCADEY's screens), a notice only when
+  the rider has to act (with **Turn on in XCADEY** while switches are off), sections of rows on cards
+  (`ui.section`, `ui.toggle`, `ui.add`, `Ui.choice` for a pick from a list), pill buttons, short labels with no
+  explanations, field previews on their own screen (`ui.previewsButton()`). Keep text at 14 sp or more and rows
+  at least 48 dp tall. No status chatter ("connected", "last download…").
 - **Permissions:** each activity's `needed()` lists the `Grants.Grant` switches the extension uses, and the
   extension's README `## Permissions` section names the same switches. `extension_info.xml` declares their IDs
   (`Grant.id`) in `<permissions>`, plus switches the screen doesn't ask for (`BONUS_ACTIONS`, optional ones).

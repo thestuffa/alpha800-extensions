@@ -5,12 +5,8 @@ import android.app.AlertDialog;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -58,24 +54,29 @@ public final class SafetyActivity extends Activity implements HostLink.Observer 
         ui.title("Ride Safety", "Crash alerts and live tracking for someone you trust.");
         notice = ui.notice();
         ui.section("Contact");
+        LinearLayout contact = new LinearLayout(this);
+        contact.setOrientation(LinearLayout.VERTICAL);
+        contact.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        contact.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 12));
         qr = new ImageView(this);
         qr.setAdjustViewBounds(true);
-        int size = Math.min(ui.width, 300);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
-        params.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-        ui.column.addView(qr, params);
-        linkText = ui.text("", 0xFF424242);
-        linkText.setTextSize(12);
+        int size = Math.min(ui.width - Ui.dp(this, 32), Ui.dp(this, 200));
+        contact.addView(qr, new LinearLayout.LayoutParams(size, size));
+        linkText = ui.text("", Ui.MUTED);
+        linkText.setTextSize(13);
+        linkText.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         linkText.setTextIsSelectable(true);
-        ui.column.addView(linkText);
+        linkText.setPadding(0, Ui.dp(this, 8), 0, 0);
+        contact.addView(linkText);
+        ui.add(contact);
+        ui.add(Ui.link(this, "New link", this::askNewLink));
         ui.button("Send test message", this::sendTest);
-        ui.button("New link", this::askNewLink);
         ui.section("Ride");
         ui.toggle("Crash alerts", Settings.prefs(this), Settings.CRASH, true);
-        ui.column.addView(sensitivityRow());
+        ui.add(sensitivityRow());
         ui.toggle("Live tracking", Settings.prefs(this), Settings.TRACK, true);
         ui.section("Fields");
-        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.add(FieldTheme.chooser(this, () -> {}));
         ui.previewsButton();
         ui.footer("Messages go through ntfy.sh: anyone with the link can read them. Shortcuts: I'm OK, Bike alarm.");
         showLink();
@@ -157,29 +158,8 @@ public final class SafetyActivity extends Activity implements HostLink.Observer 
     }
 
     private LinearLayout sensitivityRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView label = new TextView(this);
-        label.setText("Crash sensitivity");
-        label.setTextSize(16);
-        label.setTextColor(0xFF212121);
-        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Spinner spinner = new Spinner(this);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, SENSITIVITY);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        spinner.setSelection(Settings.sensitivity(this).ordinal());
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                Settings.setSensitivity(SafetyActivity.this, CrashDetector.Sensitivity.values()[position]);
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
-        row.addView(spinner);
-        return row;
+        return Ui.choice(this, "Crash sensitivity", SENSITIVITY, Settings.sensitivity(this).ordinal(),
+                which -> Settings.setSensitivity(this, CrashDetector.Sensitivity.values()[which]));
     }
 
     /** The XCADEY switches Ride Safety needs. */

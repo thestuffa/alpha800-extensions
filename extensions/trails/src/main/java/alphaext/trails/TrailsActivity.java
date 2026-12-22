@@ -80,14 +80,14 @@ public final class TrailsActivity extends Activity
         ui.section("Trail sources");
         sources = new LinearLayout(this);
         sources.setOrientation(LinearLayout.VERTICAL);
-        ui.column.addView(sources);
+        ui.add(sources);
         course = ui.button("Download trails for this course", () -> {
             if (link != null) store.prefetchAgain(link.route());
         });
         importButton = ui.button("Import trail file", this::chooseImport);
 
         ui.section("Fields");
-        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.add(FieldTheme.chooser(this, () -> {}));
         ui.previewsButton();
         ui.footer("Trail data © OpenStreetMap contributors");
     }
@@ -202,13 +202,13 @@ public final class TrailsActivity extends Activity
         sources.removeAllViews();
         String line = downloading ? "Downloading…"
                 : bytes > 0 ? String.format(Locale.ROOT, "%.1f MB offline", bytes / 1e6) : null;
-        sources.addView(ui.item("OpenStreetMap", line, osm, (b, on) -> store.setSource("osm", on),
+        Ui.addRow(sources, ui.item("OpenStreetMap", line, osm, (b, on) -> store.setSource("osm", on),
                 bytes > 0 ? "Delete the downloaded OpenStreetMap trails?" : null,
                 bytes > 0 ? store::clearCache : null));
         for (TrailImport.Pack pack : packs) {
             String sub = String.format(Locale.ROOT, "%,d trails · %s", pack.trails,
                     DateFormat.getDateFormat(this).format(new java.util.Date(pack.importedAt)));
-            sources.addView(ui.item(pack.name, sub, store.packOn(pack.id), (b, on) -> store.setSource(pack.id, on),
+            Ui.addRow(sources, ui.item(pack.name, sub, store.packOn(pack.id), (b, on) -> store.setSource(pack.id, on),
                     "Delete " + pack.name + "?", () -> {
                         if (importer.busy()) return;
                         TrailImport.delete(TrailStore.importRoot(this), pack.id);

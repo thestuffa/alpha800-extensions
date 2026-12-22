@@ -10,8 +10,8 @@ android {
         applicationId = "alphaext.climbs"
         minSdk = 27
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         // Where the road tiles are published (the GitHub Pages site of the trail-tiles repo). Override with
         // -ProadTilesUrl=... for a local test server.
         val tilesUrl = providers.gradleProperty("roadTilesUrl").getOrElse("https://thestuffa.github.io/trail-tiles/roads/v1/")

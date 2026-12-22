@@ -125,34 +125,12 @@ public final class FieldTheme {
     /** The settings-screen control for the mode; onChange runs after the rider picks one. */
     /** One row: "Field colours" and a dropdown with Auto (sunrise/sunset), Light and Dark. */
     public static LinearLayout chooser(Context context, Runnable onChange) {
-        LinearLayout row = new LinearLayout(context);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView label = new TextView(context);
-        label.setText("Field colours");
-        label.setTextSize(16);
-        label.setTextColor(0xFF212121);
-        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        android.widget.Spinner spinner = new android.widget.Spinner(context);
-        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(context,
-                android.R.layout.simple_spinner_item, new String[] {"Auto", "Light", "Dark"});
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
         Mode[] modes = Mode.values();
-        spinner.setSelection(mode(context).ordinal());
-        spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, android.view.View view, int position,
-                    long id) {
-                if (modes[position] == mode(context)) return;
-                setMode(context, modes[position]);
-                onChange.run();
-            }
-
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
-        });
-        row.addView(spinner);
-        return row;
+        return Ui.choice(context, "Field colours", new String[] {"Auto", "Light", "Dark"}, mode(context).ordinal(),
+                which -> {
+                    setMode(context, modes[which]);
+                    onChange.run();
+                });
     }
 
     private static double normalize(double degrees) {

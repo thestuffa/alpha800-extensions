@@ -2,18 +2,23 @@ package alphaext.service;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.graphics.Paint;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.Spinner;
+import android.widget.ProgressBar;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import com.xcadey.sdk.BikeConfiguration;
@@ -35,8 +40,9 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
     private boolean previews;
     private Ui ui;
     private TextView notice;
-    private Spinner bikePicker;
-    private TextView bikeSummary;
+    private LinearLayout bikeText;
+    private ImageView bikeChevron;
+    private final List<String> bikeNames = new ArrayList<>();
     private LinearLayout items;
     private PreviewSlot preview;
     private final List<String> bikeIds = new ArrayList<>();
@@ -60,28 +66,21 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
         ui.title("Service Tracker", "Ride hours per bike, with a reminder when something is due.");
         notice = ui.notice();
         ui.section("Service");
-        bikePicker = new Spinner(this);
-        bikePicker.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (position < bikeIds.size()) shownBikeId = bikeIds.get(position);
-                shown = null;
-                render();
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
-        ui.column.addView(bikePicker);
-        bikeSummary = ui.text("", 0xFF757575);
-        ui.column.addView(bikeSummary);
+        LinearLayout bikeRow = Ui.row(this);
+        bikeText = Ui.rowText(this, "Bike", null);
+        bikeRow.addView(bikeText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        bikeChevron = new ImageView(this);
+        bikeChevron.setImageDrawable(Ui.chevron(this, Ui.MUTED));
+        bikeRow.addView(bikeChevron, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+        bikeRow.setOnClickListener(v -> pickBike());
+        ui.add(bikeRow);
         items = new LinearLayout(this);
         items.setOrientation(LinearLayout.VERTICAL);
-        ui.column.addView(items);
+        ui.add(items);
         ui.section("Alerts");
         ui.toggle("Ride start reminder", Store.prefs(this), "start-alert", true);
         ui.section("Fields");
-        ui.column.addView(FieldTheme.chooser(this, () -> {}));
+        ui.add(FieldTheme.chooser(this, () -> {}));
         ui.previewsButton();
     }
 
@@ -149,22 +148,17 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
         if (!ids.equals(bikeIds)) {
             bikeIds.clear();
             bikeIds.addAll(ids);
-            List<String> names = new ArrayList<>();
+            bikeNames.clear();
             for (Ledger.Bike bike : ledger.bikes.values()) {
                 String name = bike.name == null || bike.name.isEmpty() ? "Bike" : bike.name;
-                names.add(bike.active ? name + " (active)" : name);
+                bikeNames.add(bike.active ? name + " (active)" : name);
             }
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, names);
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            bikePicker.setAdapter(adapter);
             Ledger.Bike active = ledger.active();
             if (shownBikeId == null && active != null) shownBikeId = active.id;
-            int at = shownBikeId == null ? -1 : bikeIds.indexOf(shownBikeId);
-            if (at >= 0) bikePicker.setSelection(at);
         }
         Ledger.Bike bike = shownBikeId == null ? null : ledger.bikes.get(shownBikeId);
         if (bike == null && !bikeIds.isEmpty()) bike = ledger.bikes.get(bikeIds.get(0));
-        bikePicker.setVisibility(bikeIds.size() > 1 ? View.VISIBLE : View.GONE);
+        bikeChevron.setVisibility(bikeIds.size() > 1 ? View.VISIBLE : View.GONE);
 
         // Rebuild the rows only when something shown changed: the host updates once a second during a ride.
         StringBuilder sig = new StringBuilder(String.valueOf(imperial()));
@@ -180,60 +174,129 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
 
         items.removeAllViews();
         if (bike == null) {
-            bikeSummary.setText("");
+            ((TextView) bikeText.getChildAt(0)).setText("No bikes yet");
+            Ui.setLine(bikeText, null);
             return;
         }
         String total = Ledger.amount(ledger.counter(bike, Ledger.Unit.HOURS, now), Ledger.Unit.HOURS, false, true);
         if (bike.odometer != null) total += " · " + Ledger.amount(Ledger.km(bike), Ledger.Unit.KM, imperial(), true);
-        bikeSummary.setText(bikeIds.size() > 1 ? total
-                : (bike.name == null || bike.name.isEmpty() ? "Bike" : bike.name) + " · " + total);
-        for (Ledger.Item item : bike.items.values()) items.addView(row(ledger, bike, item, now));
+        ((TextView) bikeText.getChildAt(0)).setText(bike.name == null || bike.name.isEmpty() ? "Bike" : bike.name);
+        Ui.setLine(bikeText, total);
+        for (Ledger.Item item : bike.items.values()) Ui.addRow(items, row(ledger, bike, item, now));
     }
 
+    private void pickBike() {
+        if (bikeIds.size() < 2) return;
+        int at = Math.max(0, bikeIds.indexOf(shownBikeId));
+        new AlertDialog.Builder(this)
+                .setTitle("Bike")
+                .setSingleChoiceItems(bikeNames.toArray(new String[0]), at, (d, which) -> {
+                    d.dismiss();
+                    shownBikeId = bikeIds.get(which);
+                    shown = null;
+                    render();
+                })
+                .show();
+    }
+
+    /**
+     * A part: its name and a switch; when on, what's been used of its interval with a bar, and a "Serviced" pill.
+     * Tapping the row edits the interval and the use so far.
+     */
     private View row(Ledger ledger, Ledger.Bike bike, Ledger.Item item, long now) {
-        LinearLayout row = new LinearLayout(this);
+        LinearLayout row = Ui.row(this);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(0, pad / 3, 0, pad / 3);
+        row.setGravity(Gravity.NO_GRAVITY);
+        row.setOnClickListener(v -> edit(ledger, bike, item));
+
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        CheckBox on = new CheckBox(this);
-        on.setText(item.kind.name);
+        Ledger.Status st = ledger.status(bike, item, now);
+        String line = item.on ? null : "every " + Ledger.amount(item.interval, item.kind.unit, imperial(), true);
+        top.addView(Ui.rowText(this, item.kind.name, line),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Switch on = Ui.switchView(this);
         on.setChecked(item.on);
+        on.setContentDescription(item.kind.name);
         on.setOnCheckedChangeListener((button, checked) -> {
             item.on = checked;
             changed();
         });
-        top.addView(on, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        if (item.on) {
-            Button done = new Button(this);
-            done.setText("Serviced");
-            done.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle(item.kind.name)
-                    .setMessage("Mark it serviced now? Its counter goes back to 0.")
-                    .setPositiveButton("Serviced", (d, w) -> {
-                        ledger.setUsed(bike, item, 0, System.currentTimeMillis());
-                        changed();
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show());
-            top.addView(done);
-        }
+        top.addView(on);
         row.addView(top);
-        Ledger.Status st = ledger.status(bike, item, now);
-        TextView usage = new TextView(this);
-        usage.setPadding(pad * 2, 0, 0, 0);
-        if (item.on) {
-            usage.setText(st.usage(imperial()));
-            FieldTheme light = FieldTheme.LIGHT;
-            usage.setTextColor(st.due() ? light.warning : st.soon() ? 0xFFE65100 : light.text);
-            usage.setPaintFlags(usage.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-        } else {
-            usage.setText("every " + Ledger.amount(item.interval, item.kind.unit, imperial(), true));
-            usage.setTextColor(FieldTheme.LIGHT.muted);
-        }
-        usage.setOnClickListener(v -> edit(ledger, bike, item));
-        row.addView(usage);
+        if (!item.on) return row;
+
+        // What's been used, with a small "Serviced" text button on the same line, and a bar under both.
+        LinearLayout bottom = new LinearLayout(this);
+        bottom.setOrientation(LinearLayout.VERTICAL);
+        bottom.setPadding(0, 0, 0, Ui.dp(this, 4));
+        LinearLayout usageLine = new LinearLayout(this);
+        usageLine.setGravity(Gravity.CENTER_VERTICAL);
+        int color = st.due() ? Ui.ERROR : st.soon() ? 0xFFB25E02 : Ui.PRIMARY;
+        TextView used = new TextView(this);
+        used.setText(st.due() ? "Due · " + st.usage(imperial()) : st.usage(imperial()));
+        used.setTextSize(14);
+        used.setTextColor(st.due() || st.soon() ? color : Ui.MUTED);
+        usageLine.addView(used, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        usageLine.addView(servicedButton(ledger, bike, item));
+        bottom.addView(usageLine);
+        bottom.addView(bar(st.fraction(), color), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 6)));
+        row.addView(bottom);
         return row;
+    }
+
+    /** A small text button: marks the item serviced after asking. */
+    private Button servicedButton(Ledger ledger, Ledger.Bike bike, Ledger.Item item) {
+        Button done = new Button(this);
+        done.setText("Serviced");
+        done.setAllCaps(false);
+        done.setTextSize(14);
+        done.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        done.setTextColor(Ui.PRIMARY);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadius(Ui.dp(this, 18));
+        done.setBackground(new RippleDrawable(ColorStateList.valueOf(0x1F68548E), null, mask));
+        done.setStateListAnimator(null);
+        done.setMinWidth(0);
+        done.setMinimumWidth(0);
+        done.setMinHeight(Ui.dp(this, 36));
+        done.setMinimumHeight(Ui.dp(this, 36));
+        done.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        done.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle(item.kind.name)
+                .setMessage("Mark it serviced now? Its counter goes back to 0.")
+                .setPositiveButton("Serviced", (d, w) -> {
+                    ledger.setUsed(bike, item, 0, System.currentTimeMillis());
+                    changed();
+                })
+                .setNegativeButton("Cancel", null)
+                .show());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                Ui.dp(this, 36));
+        lp.rightMargin = -Ui.dp(this, 10);
+        done.setLayoutParams(lp);
+        return done;
+    }
+
+    /** A rounded bar, filled to fraction (0–1). */
+    private View bar(double fraction, int color) {
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        bar.setProgress((int) Math.round(Math.max(0, Math.min(1, fraction)) * 1000));
+        GradientDrawable track = new GradientDrawable();
+        track.setColor(Ui.TONAL);
+        track.setCornerRadius(Ui.dp(this, 3));
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(color);
+        fill.setCornerRadius(Ui.dp(this, 3));
+        LayerDrawable drawable = new LayerDrawable(new Drawable[] {track,
+                new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL)});
+        drawable.setId(0, android.R.id.background);
+        drawable.setId(1, android.R.id.progress);
+        bar.setProgressDrawable(drawable);
+        return bar;
     }
 
     /** Interval and use since the last service, in the item's unit (miles for distance in imperial units). */
