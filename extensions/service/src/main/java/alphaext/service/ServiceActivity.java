@@ -70,7 +70,7 @@ public final class ServiceActivity extends Activity implements HostLink.Observer
         bikeText = Ui.rowText(this, "Bike", null);
         bikeRow.addView(bikeText, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         bikeChevron = new ImageView(this);
-        bikeChevron.setImageDrawable(Ui.chevron(this, true, Ui.MUTED));
+        bikeChevron.setImageDrawable(Ui.chevron(this, Ui.MUTED));
         bikeRow.addView(bikeChevron, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
         bikeRow.setOnClickListener(v -> pickBike());
         ui.add(bikeRow);

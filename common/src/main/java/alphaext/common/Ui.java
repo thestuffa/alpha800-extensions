@@ -29,6 +29,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CompoundButton;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -42,8 +43,8 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
- * The extensions' settings screens, in the XCADEY app's own look (its Material 3 colours): a top bar with a back
- * arrow and the title, one line under it, a notice only when the rider has to do something, sections of rows on
+ * The extensions' settings screens, in the XCADEY app's own look (its Material 3 colours): the title at the
+ * top, one line under it, a notice only when the rider has to do something, sections of rows on
  * rounded cards, switches on the right, pill buttons, and field previews on a screen of their own.
  *
  * <p>Rows ({@link #toggle}, {@link #item}, {@link #add}, {@link #previewsButton}) go on the card of the last
@@ -69,9 +70,12 @@ public final class Ui {
     static final int ERROR_CONTAINER = 0xFFF9DEDC;
     static final int ON_ERROR_CONTAINER = 0xFF410E0B;
     static final int PRESSED = 0x1F68548E;
+    /** XCADEY's bottom bar: see-through, over the end of the page. */
+    static final int BOTTOM_BAR = 0xD9DFDFDF;
+    private static final int BOTTOM_BAR_DP = 56;
 
     public final Activity activity;
-    /** The page, inside the scroll view under the top bar. */
+    /** The page, inside the scroll view between the title and the bottom bar. */
     public final LinearLayout column;
     public final int pad;
     /** The page's width inside its padding, for field previews. */
@@ -93,35 +97,43 @@ public final class Ui {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BACKGROUND);
 
-        LinearLayout bar = new LinearLayout(activity);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(BAR);
-        ImageButton back = new ImageButton(activity);
-        back.setImageDrawable(chevron(activity, false, PRIMARY));
-        back.setBackground(ripple(null, true));
-        back.setContentDescription("Back");
-        back.setOnClickListener(v -> activity.finish());
-        int touch = dp(activity, 48);
-        bar.addView(back, new LinearLayout.LayoutParams(touch, touch));
         barTitle = new TextView(activity);
         barTitle.setTextSize(22);
         barTitle.setTypeface(Typeface.DEFAULT_BOLD);
         barTitle.setTextColor(PRIMARY);
+        barTitle.setBackgroundColor(BAR);
         barTitle.setGravity(Gravity.CENTER);
+        barTitle.setPadding(pad, 0, pad, 0);
         barTitle.setSingleLine(true);
         barTitle.setEllipsize(TextUtils.TruncateAt.END);
-        bar.addView(barTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        bar.addView(new View(activity), new LinearLayout.LayoutParams(touch, touch));
-        bar.setPadding(dp(activity, 4), 0, dp(activity, 4), 0);
-        root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 56)));
+        root.addView(barTitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 56)));
 
         column = new LinearLayout(activity);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(pad, pad / 2, pad, pad * 2);
+        column.setPadding(pad, pad / 2, pad, pad * 2 + dp(activity, BOTTOM_BAR_DP));
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(column);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        activity.setContentView(root);
+
+        FrameLayout screen = new FrameLayout(activity);
+        screen.addView(root);
+        screen.addView(bottomBar(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(activity, BOTTOM_BAR_DP), Gravity.BOTTOM));
+        activity.setContentView(screen);
+    }
+
+    /** Back at the bottom left, where XCADEY has it on its own screens. */
+    private View bottomBar() {
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setBackgroundColor(BOTTOM_BAR);
+        bar.setClickable(true);  // a tap beside the arrow mustn't reach the row behind the bar
+        ImageButton back = new ImageButton(activity);
+        back.setImageDrawable(backArrow(activity));
+        back.setBackground(ripple(null, true));
+        back.setContentDescription("Back");
+        back.setOnClickListener(v -> activity.finish());
+        bar.addView(back, new LinearLayout.LayoutParams(dp(activity, 128), ViewGroup.LayoutParams.MATCH_PARENT));
+        return bar;
     }
 
     /** True when the activity was opened as its previews screen. */
@@ -129,7 +141,7 @@ public final class Ui {
         return activity.getIntent().getBooleanExtra(PREVIEWS, false);
     }
 
-    /** The title in the top bar, and a line under it (or null). */
+    /** The title at the top, and a line under it (or null). */
     public void title(String name, String line) {
         barTitle.setText(name);
         activity.setTitle(name);
@@ -413,7 +425,7 @@ public final class Ui {
         row.addView(rowText(context, title, null), new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         ImageView chevron = new ImageView(context);
-        chevron.setImageDrawable(chevron(context, true, MUTED));
+        chevron.setImageDrawable(chevron(context, MUTED));
         row.addView(chevron, new LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)));
         row.setOnClickListener(v -> onClick.run());
         return row;
@@ -435,7 +447,7 @@ public final class Ui {
         value.setTextColor(PRIMARY);
         row.addView(value);
         ImageView chevron = new ImageView(context);
-        chevron.setImageDrawable(chevron(context, true, MUTED));
+        chevron.setImageDrawable(chevron(context, MUTED));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(context, 24), dp(context, 24));
         lp.leftMargin = dp(context, 4);
         row.addView(chevron, lp);
@@ -558,18 +570,34 @@ public final class Ui {
         return new RippleDrawable(ColorStateList.valueOf(PRESSED), content, mask);
     }
 
-    /** A chevron icon, 24 dp: pointing right, or left for the back arrow. */
-    public static Drawable chevron(Context context, boolean right, int color) {
+    /** XCADEY's back arrow, 28 dp. */
+    private static Drawable backArrow(Context context) {
         Path path = new Path();
-        if (right) {
-            path.moveTo(9, 6);
-            path.lineTo(15, 12);
-            path.lineTo(9, 18);
-        } else {
-            path.moveTo(15, 6);
-            path.lineTo(9, 12);
-            path.lineTo(15, 18);
-        }
+        path.moveTo(20, 11);
+        path.lineTo(7.83f, 11);
+        path.lineTo(13.42f, 5.41f);
+        path.lineTo(12, 4);
+        path.lineTo(4, 12);
+        path.lineTo(12, 20);
+        path.lineTo(13.41f, 18.59f);
+        path.lineTo(7.83f, 13);
+        path.lineTo(20, 13);
+        path.close();
+        ShapeDrawable icon = new ShapeDrawable(new PathShape(path, 24, 24));
+        icon.getPaint().setColor(TEXT);
+        icon.getPaint().setAntiAlias(true);
+        int size = dp(context, 28);
+        icon.setIntrinsicWidth(size);
+        icon.setIntrinsicHeight(size);
+        return icon;
+    }
+
+    /** A chevron icon pointing right, 24 dp. */
+    public static Drawable chevron(Context context, int color) {
+        Path path = new Path();
+        path.moveTo(9, 6);
+        path.lineTo(15, 12);
+        path.lineTo(9, 18);
         ShapeDrawable icon = new ShapeDrawable(new PathShape(path, 24, 24));
         Paint paint = icon.getPaint();
         paint.setColor(color);
