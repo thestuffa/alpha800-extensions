@@ -13,6 +13,7 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -43,9 +44,10 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
- * The extensions' settings screens, in the XCADEY app's own look (its Material 3 colours): the title at the
- * top, one line under it, a notice only when the rider has to do something, sections of rows on
- * rounded cards, switches on the right, pill buttons, and field previews on a screen of their own.
+ * The extensions' settings screens, in the XCADEY app's own look (its Material 3 colours): the extension's icon
+ * and title at the top, one line under them, back in a bar at the bottom, a notice only when the rider has to do
+ * something, sections of rows on rounded cards, switches on the right, pill buttons, and field previews on a
+ * screen of their own.
  *
  * <p>Rows ({@link #toggle}, {@link #item}, {@link #add}, {@link #previewsButton}) go on the card of the last
  * {@link #section}; buttons, notices, text and anything added to {@link #column} go on the page.
@@ -61,7 +63,6 @@ public final class Ui {
     public static final int MUTED = 0xFF49454F;
     public static final int ERROR = 0xFFB3261E;
     static final int BACKGROUND = 0xFFFEF7FF;
-    static final int BAR = 0xFFF4EDF5;
     static final int OUTLINE = 0xFF79747E;
     static final int DIVIDER = 0xFFF1ECF4;
     public static final int TONAL = 0xFFE8DEF8;
@@ -70,6 +71,9 @@ public final class Ui {
     static final int ERROR_CONTAINER = 0xFFF9DEDC;
     static final int ON_ERROR_CONTAINER = 0xFF410E0B;
     static final int PRESSED = 0x1F68548E;
+    /** The header's icon tile. */
+    static final int TILE = 0xFFEBDDFF;
+    static final int ON_TILE = 0xFF230F46;
     /** XCADEY's bottom bar: see-through, over the end of the page. */
     static final int BOTTOM_BAR = 0xD9DFDFDF;
     private static final int BOTTOM_BAR_DP = 56;
@@ -98,15 +102,7 @@ public final class Ui {
         root.setBackgroundColor(BACKGROUND);
 
         barTitle = new TextView(activity);
-        barTitle.setTextSize(22);
-        barTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        barTitle.setTextColor(PRIMARY);
-        barTitle.setBackgroundColor(BAR);
-        barTitle.setGravity(Gravity.CENTER);
-        barTitle.setPadding(pad, 0, pad, 0);
-        barTitle.setSingleLine(true);
-        barTitle.setEllipsize(TextUtils.TruncateAt.END);
-        root.addView(barTitle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 56)));
+        root.addView(header(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 62)));
 
         column = new LinearLayout(activity);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -120,6 +116,38 @@ public final class Ui {
         screen.addView(bottomBar(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(activity, BOTTOM_BAR_DP), Gravity.BOTTOM));
         activity.setContentView(screen);
+    }
+
+    /** The extension's icon on a tile with the title beside it, like the headers of XCADEY's screens. */
+    private View header() {
+        LinearLayout header = new LinearLayout(activity);
+        header.setGravity(Gravity.TOP);
+        header.setPadding(dp(activity, 16), dp(activity, 12), pad, 0);
+        int size = dp(activity, 42);
+        ImageView tile = new ImageView(activity);
+        tile.setBackground(rounded(TILE, 12));
+        tile.setImageDrawable(glyph());
+        header.addView(tile, new LinearLayout.LayoutParams(size, size));
+        barTitle.setTextSize(24);
+        barTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        barTitle.setTextColor(TEXT);
+        barTitle.setGravity(Gravity.CENTER_VERTICAL);
+        barTitle.setIncludeFontPadding(false);
+        barTitle.setSingleLine(true);
+        barTitle.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, size, 1);
+        lp.leftMargin = dp(activity, 12);
+        header.addView(barTitle, lp);
+        return header;
+    }
+
+    /** The launcher icon's foreground in one colour. */
+    private Drawable glyph() {
+        Drawable icon = activity.getApplicationInfo().loadIcon(activity.getPackageManager());
+        if (!(icon instanceof AdaptiveIconDrawable)) return icon;
+        Drawable glyph = ((AdaptiveIconDrawable) icon).getForeground().mutate();
+        glyph.setTint(ON_TILE);
+        return glyph;
     }
 
     /** Back at the bottom left, where XCADEY has it on its own screens. */
